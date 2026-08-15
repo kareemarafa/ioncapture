@@ -13,6 +13,7 @@ struct FileDragView: NSViewRepresentable {
     let onDragStarted: () -> Void
     let onDragEnded: (_ dropped: Bool) -> Void
     var onClick: () -> Void = {}
+    var onRightClick: (NSView, NSEvent) -> Void = { _, _ in }
 
     func makeNSView(context: Context) -> FileDragNSView {
         let view = FileDragNSView()
@@ -30,6 +31,7 @@ struct FileDragView: NSViewRepresentable {
         view.onDragStarted = onDragStarted
         view.onDragEnded = onDragEnded
         view.onClick = onClick
+        view.onRightClick = onRightClick
     }
 }
 
@@ -40,6 +42,7 @@ final class FileDragNSView: NSView, NSDraggingSource {
     var onDragStarted: () -> Void = {}
     var onDragEnded: (_ dropped: Bool) -> Void = { _ in }
     var onClick: () -> Void = {}
+    var onRightClick: (NSView, NSEvent) -> Void = { _, _ in }
 
     private var mouseDownLocation: NSPoint?
 
@@ -73,6 +76,10 @@ final class FileDragNSView: NSView, NSDraggingSource {
             mouseDownLocation = nil
             onClick()
         }
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        onRightClick(self, event)
     }
 
     // MARK: - NSDraggingSource

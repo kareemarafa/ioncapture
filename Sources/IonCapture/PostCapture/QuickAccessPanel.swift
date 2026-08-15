@@ -1,4 +1,5 @@
 import AppKit
+import IonCaptureCore
 import SwiftUI
 
 /// CleanShot-style Quick Access Overlay: a floating thumbnail in the
@@ -7,7 +8,7 @@ import SwiftUI
 /// PreviewOverlay (BSD-3, see THIRD_PARTY_LICENSES.md).
 @MainActor
 @Observable
-final class QuickAccessPanelController {
+final class QuickAccessPanelController: NSObject {
 
     private(set) var currentURL: URL?
     private(set) var savedToDisk = false
@@ -28,6 +29,7 @@ final class QuickAccessPanelController {
     ) {
         self.defaultSaveDirectory = defaultSaveDirectory
         self.openEditor = openEditor
+        super.init()
     }
 
     /// Clicking the thumbnail (or the pencil button) opens the editor.
@@ -87,6 +89,127 @@ final class QuickAccessPanelController {
         } else {
             resumeAutoDismiss()
         }
+    }
+
+    // MARK: - Context menu (mirrors the native screenshot thumbnail's menu)
+
+    func showContextMenu(for view: NSView, with event: NSEvent) {
+        guard currentURL != nil else { return }
+        pauseAutoDismiss()
+
+        let menu = NSMenu()
+        func add(_ title: String, _ action: Selector) {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = self
+            menu.addItem(item)
+        }
+
+        add("Save to Desktop", #selector(menuSaveToDesktop))
+        add("Save to Documents", #selector(menuSaveToDocuments))
+        add("Save to Clipboard", #selector(menuSaveToClipboard))
+        menu.addItem(.separator())
+
+        let openTargets = [
+            ("Open in Mail", "com.apple.mail"),
+            ("Open in Preview", "com.apple.Preview"),
+            ("Open in Photos", "com.apple.Photos"),
+        ]
+        for (title, bundleID) in openTargets
+        where NSWorkspace.shared.urlForApplication(
+            withBundleIdentifier: bundleID) != nil {
+            let item = NSMenuItem(
+                title: title, action: #selector(menuOpenIn(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = bundleID
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+
+        add("Show in Finder", #selector(menuShowInFinder))
+        add("Delete", #selector(menuDelete))
+        menu.addItem(.separator())
+        add("Annotate", #selector(menuAnnotate))
+        add("Close", #selector(menuClose))
+
+        // Runs the menu tracking loop synchronously.
+        NSMenu.popUpContextMenu(menu, with: event, for: view)
+        resumeAutoDismiss()
+    }
+
+    @objc private func menuSaveToDesktop() {
+        saveCopy(to: FileManager.default.urls(
+            for: .desktopDirectory, in: .userDomainMask).first)
+    }
+
+    @objc private func menuSaveToDocuments() {
+        saveCopy(to: FileManager.default.urls(
+            for: .documentDirectory, in: .userDomainMask).first)
+    }
+
+    @objc private func menuSaveToClipboard() {
+        copyToClipboard()
+    }
+
+    @objc private func menuOpenIn(_ sender: NSMenuItem) {
+        guard
+            let url = currentURL,
+            let bundleID = sender.representedObject as? String,
+            let appURL = NSWorkspace.shared.urlForApplication(
+                withBundleIdentifier: bundleID)
+        else { return }
+        NSWorkspace.shared.open(
+            [url], withApplicationAt: appURL,
+            configuration: NSWorkspace.OpenConfiguration())
+        dismiss()
+    }
+
+    @objc private func menuShowInFinder() {
+        guard let url = currentURL else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+        dismiss()
+    }
+
+    @objc private func menuDelete() {
+        guard let url = currentURL else { return }
+        do {
+            try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+            dismiss()
+        } catch {
+            presentError("Could not delete screenshot", error)
+        }
+    }
+
+    @objc private func menuAnnotate() {
+        editCurrent()
+    }
+
+    @objc private func menuClose() {
+        dismiss()
+    }
+
+    private func saveCopy(to directory: URL?) {
+        guard let url = currentURL, let directory else { return }
+        let destination = FilenameTemplate.uniqueURL(
+            directory: directory,
+            baseName: url.deletingPathExtension().lastPathComponent,
+            fileExtension: url.pathExtension,
+            fileExists: { FileManager.default.fileExists(atPath: $0.path) })
+        do {
+            try FileManager.default.copyItem(at: url, to: destination)
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o600], ofItemAtPath: destination.path)
+            dismiss()
+        } catch {
+            presentError("Could not save screenshot", error)
+        }
+    }
+
+    private func presentError(_ title: String, _ error: Error) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = error.localizedDescription
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
     }
 
     // MARK: - Multi-display: follow the active screen
@@ -240,7 +363,10 @@ struct QuickAccessCardView: View {
                         onDragEnded: { dropped in
                             controller.dragDidEnd(dropped: dropped)
                         },
-                        onClick: { controller.editCurrent() })
+                        onClick: { controller.editCurrent() },
+                        onRightClick: { view, event in
+                            controller.showContextMenu(for: view, with: event)
+                        })
                     if isHovered {
                         actionOverlay
                             .transition(.opacity.animation(.easeInOut(duration: 0.15)))

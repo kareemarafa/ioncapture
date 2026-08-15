@@ -9,9 +9,16 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
 
     private static var openEditors: [URL: EditorWindowController] = [:]
 
+    /// Called after an editor window closes, with the file the user ended up
+    /// with (the Save As destination when one was chosen). The app re-shows
+    /// the Quick Access thumbnail here so the result can be dragged out.
+    static var onFinished: ((URL) -> Void)?
+
     private let viewModel: EditorViewModel
     private var window: NSWindow?
     private var saveObserver: NSObjectProtocol?
+    /// The file the thumbnail should show after close (updated by Save As).
+    private var presentedFileURL: URL
 
     /// Opens (or focuses) the editor for a capture file.
     static func open(fileURL: URL) {
@@ -55,6 +62,7 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
 
     private init(viewModel: EditorViewModel) {
         self.viewModel = viewModel
+        self.presentedFileURL = viewModel.fileURL
         super.init()
     }
 
@@ -107,9 +115,15 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
 
     // MARK: - Saving
 
-    private func performSave() {
+    /// Saving from the toolbar/⌘S also closes the editor, returning the user
+    /// to the draggable thumbnail. `closeAfter: false` is used by the
+    /// close-confirmation path, which manages the close itself.
+    private func performSave(closeAfter: Bool = true) {
         do {
             try viewModel.save()
+            if closeAfter {
+                window?.close()
+            }
         } catch {
             presentError("Could not save", error)
         }
@@ -125,6 +139,8 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
             MainActor.assumeIsolated {
                 do {
                     try self?.viewModel.saveAs(to: destination)
+                    self?.presentedFileURL = destination
+                    self?.window?.close()
                 } catch {
                     self?.presentError("Could not save", error)
                 }
@@ -151,7 +167,7 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
         alert.addButton(withTitle: "Cancel")
         switch alert.runModal() {
         case .alertFirstButtonReturn:
-            performSave()
+            performSave(closeAfter: false)
             return !viewModel.isDirty
         case .alertSecondButtonReturn:
             return true
@@ -165,6 +181,7 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
             NotificationCenter.default.removeObserver(saveObserver)
         }
         Self.openEditors.removeValue(forKey: viewModel.fileURL)
+        Self.onFinished?(presentedFileURL)
     }
 }
 

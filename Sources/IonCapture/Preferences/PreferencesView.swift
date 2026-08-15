@@ -149,10 +149,18 @@ private struct AdvancedSettingsTab: View {
                 Toggle("Show floating thumbnail after capture",
                        isOn: binding(\.showQuickAccessOverlay))
                 if model.settings.showQuickAccessOverlay {
-                    Slider(
-                        value: dismissBinding, in: 2...20, step: 1
-                    ) {
-                        Text("Auto-dismiss after \(Int(model.settings.overlayDismissSeconds))s")
+                    Toggle("Auto-dismiss thumbnail",
+                           isOn: binding(\.autoDismissOverlay))
+                    Text("Off: the thumbnail stays until you close, drag out, "
+                        + "or act on it.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if model.settings.autoDismissOverlay {
+                        Slider(
+                            value: dismissBinding, in: 2...20, step: 1
+                        ) {
+                            Text("Dismiss after \(Int(model.settings.overlayDismissSeconds))s")
+                        }
                     }
                 }
             }

@@ -38,15 +38,19 @@ enum TemporaryCaptureCleaner {
         try? FileManager.default.removeItem(at: directory)
     }
 
-    /// Sweeps temp captures older than an hour (recent ones are kept because a
-    /// Quick Access Overlay drag may still reference them). Runs at launch and
-    /// after every capture, so clipboard-only usage cannot grow unbounded.
-    static func sweepStale(olderThan age: TimeInterval = 60 * 60) {
+    /// Sweeps temp captures older than an hour, so clipboard-only usage
+    /// cannot grow unbounded. Runs at launch and after every capture.
+    /// `excluding` protects the file a visible thumbnail still references —
+    /// with auto-dismiss off it can legitimately outlive the age limit.
+    static func sweepStale(
+        olderThan age: TimeInterval = 60 * 60, excluding: URL? = nil
+    ) {
         guard let files = try? FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: [.contentModificationDateKey])
         else { return }
         let cutoff = Date().addingTimeInterval(-age)
         for file in files {
+            if let excluding, file.path == excluding.path { continue }
             let modified = (try? file.resourceValues(
                 forKeys: [.contentModificationDateKey]))?.contentModificationDate
             if let modified, modified < cutoff {
@@ -100,6 +104,20 @@ final class AppContainer: NSObject {
         self.hotkeys = HotkeyManager(coordinator: coordinator)
         configureNotifications()
         TemporaryCaptureCleaner.sweepStale()
+
+        // Closing the editor returns to the draggable thumbnail.
+        let quickAccess = self.quickAccess
+        let settingsModel = self.settingsModel
+        EditorWindowController.onFinished = { url in
+            let settings = settingsModel.settings
+            let isTemporary = url.path.hasPrefix(
+                TemporaryCaptureCleaner.directory.path)
+            quickAccess.show(
+                fileURL: url,
+                savedToDisk: !isTemporary,
+                dismissAfter: settings.autoDismissOverlay
+                    ? settings.overlayDismissSeconds : 0)
+        }
     }
 
     // MARK: - Notifications (clicking one reveals the file)

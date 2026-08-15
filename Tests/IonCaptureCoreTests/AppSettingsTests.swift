@@ -11,6 +11,7 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertTrue(settings.saveToDisk)
         XCTAssertTrue(settings.copyToClipboard)
         XCTAssertTrue(settings.showQuickAccessOverlay)
+        XCTAssertFalse(settings.autoDismissOverlay)
         XCTAssertEqual(settings.overlayDismissSeconds, 6)
         XCTAssertTrue(settings.playSound)
         XCTAssertFalse(settings.captureAllDisplays)
@@ -30,6 +31,7 @@ final class AppSettingsTests: XCTestCase {
         let settings = AppSettings.default.with {
             $0.format = .jpeg(quality: 0.8)
             $0.saveDirectoryPath = "~/Pictures/Shots"
+            $0.autoDismissOverlay = true
         }
         let data = try JSONEncoder().encode(settings)
         let decoded = try JSONDecoder().decode(AppSettings.self, from: data)

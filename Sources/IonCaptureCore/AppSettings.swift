@@ -9,6 +9,8 @@ public struct AppSettings: Equatable, Codable, Sendable {
     public var saveToDisk: Bool
     public var copyToClipboard: Bool
     public var showQuickAccessOverlay: Bool
+    /// Off by default: the thumbnail stays until the user closes it.
+    public var autoDismissOverlay: Bool
     public var overlayDismissSeconds: Double
     public var playSound: Bool
     public var showNotification: Bool
@@ -23,6 +25,7 @@ public struct AppSettings: Equatable, Codable, Sendable {
         saveToDisk: true,
         copyToClipboard: true,
         showQuickAccessOverlay: true,
+        autoDismissOverlay: false,
         overlayDismissSeconds: 6,
         playSound: true,
         showNotification: true,
@@ -60,6 +63,8 @@ public struct AppSettings: Equatable, Codable, Sendable {
             ?? defaults.copyToClipboard
         showQuickAccessOverlay = (try? container.decode(Bool.self, forKey: .showQuickAccessOverlay))
             ?? defaults.showQuickAccessOverlay
+        autoDismissOverlay = (try? container.decode(Bool.self, forKey: .autoDismissOverlay))
+            ?? defaults.autoDismissOverlay
         overlayDismissSeconds = (try? container.decode(Double.self, forKey: .overlayDismissSeconds))
             ?? defaults.overlayDismissSeconds
         playSound = (try? container.decode(Bool.self, forKey: .playSound))
@@ -81,6 +86,7 @@ public struct AppSettings: Equatable, Codable, Sendable {
         saveToDisk: Bool,
         copyToClipboard: Bool,
         showQuickAccessOverlay: Bool,
+        autoDismissOverlay: Bool,
         overlayDismissSeconds: Double,
         playSound: Bool,
         showNotification: Bool,
@@ -94,6 +100,7 @@ public struct AppSettings: Equatable, Codable, Sendable {
         self.saveToDisk = saveToDisk
         self.copyToClipboard = copyToClipboard
         self.showQuickAccessOverlay = showQuickAccessOverlay
+        self.autoDismissOverlay = autoDismissOverlay
         self.overlayDismissSeconds = overlayDismissSeconds
         self.playSound = playSound
         self.showNotification = showNotification

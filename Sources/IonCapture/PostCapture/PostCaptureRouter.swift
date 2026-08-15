@@ -64,9 +64,10 @@ final class PostCaptureRouter {
             quickAccess.show(
                 fileURL: url,
                 savedToDisk: settings.saveToDisk,
-                dismissAfter: settings.overlayDismissSeconds)
+                dismissAfter: settings.autoDismissOverlay
+                    ? settings.overlayDismissSeconds : 0)
         }
-        TemporaryCaptureCleaner.sweepStale()
+        TemporaryCaptureCleaner.sweepStale(excluding: quickAccess.currentURL)
     }
 
     // MARK: - Disk (off-main)

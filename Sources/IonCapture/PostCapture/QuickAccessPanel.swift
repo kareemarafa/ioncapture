@@ -144,11 +144,8 @@ final class QuickAccessPanelController {
     // MARK: - Actions
 
     func copyToClipboard() {
-        guard let url = currentURL, let image = NSImage(contentsOf: url) else { return }
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.writeObjects([image])
-        PasteboardPrivacy.markSensitive(pasteboard)
+        guard let url = currentURL else { return }
+        PasteboardWriter.copy(contentsOf: url)
         dismiss()
     }
 

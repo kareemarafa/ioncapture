@@ -27,7 +27,7 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
             NSApp.activate(ignoringOtherApps: true)
             return
         }
-        guard let (image, scale) = loadImage(at: fileURL) else {
+        guard let (image, scale) = CGImageFile.load(fileURL) else {
             let alert = NSAlert()
             alert.messageText = "Could not open capture"
             alert.informativeText = "The file \(fileURL.lastPathComponent) "
@@ -41,23 +41,6 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
                 baseImage: image, scale: scale, fileURL: fileURL))
         openEditors[fileURL] = controller
         controller.show()
-    }
-
-    /// Reads the image plus its backing scale from the embedded DPI metadata.
-    private static func loadImage(at url: URL) -> (CGImage, CGFloat)? {
-        guard
-            let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
-        else {
-            return nil
-        }
-        var scale: CGFloat = 1
-        if let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil)
-            as? [CFString: Any],
-            let dpi = properties[kCGImagePropertyDPIWidth] as? Double, dpi > 0 {
-            scale = max(1, CGFloat(dpi / 72).rounded())
-        }
-        return (image, scale)
     }
 
     private init(viewModel: EditorViewModel) {

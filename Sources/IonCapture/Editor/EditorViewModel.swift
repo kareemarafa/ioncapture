@@ -78,14 +78,7 @@ final class EditorViewModel {
     }
 
     func copyToClipboard() {
-        let image = flattened()
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        let pointSize = NSSize(
-            width: CGFloat(image.width) / scale,
-            height: CGFloat(image.height) / scale)
-        pasteboard.writeObjects([NSImage(cgImage: image, size: pointSize)])
-        PasteboardPrivacy.markSensitive(pasteboard)
+        PasteboardWriter.copy(image: flattened(), scale: scale)
     }
 
     /// Writes the flattened image over the capture file. Throws so the

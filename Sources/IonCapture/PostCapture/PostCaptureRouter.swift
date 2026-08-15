@@ -134,20 +134,7 @@ final class PostCaptureRouter {
     // MARK: - Clipboard
 
     private func copyToClipboard(image: CGImage, scale: CGFloat, fileURL: URL?) {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        // Point size (pixels ÷ scale), so pasted images appear at natural
-        // size instead of doubled on Retina.
-        let pointSize = NSSize(
-            width: CGFloat(image.width) / max(1, scale),
-            height: CGFloat(image.height) / max(1, scale))
-        let nsImage = NSImage(cgImage: image, size: pointSize)
-        var objects: [NSPasteboardWriting] = [nsImage]
-        if let fileURL {
-            objects.append(fileURL as NSURL)
-        }
-        pasteboard.writeObjects(objects)
-        PasteboardPrivacy.markSensitive(pasteboard)
+        PasteboardWriter.copy(image: image, scale: scale, fileURL: fileURL)
     }
 
     // MARK: - Notification
@@ -172,21 +159,6 @@ final class PostCaptureRouter {
         alert.informativeText = error.localizedDescription
         NSApp.activate(ignoringOtherApps: true)
         alert.runModal()
-    }
-}
-
-/// Screenshots on the general pasteboard can leak: clipboard managers store
-/// them, and Universal Clipboard syncs them to the user's other devices.
-/// macOS has no public opt-out for Universal Clipboard, so we set the widely
-/// honored nspasteboard.org marker types (respected by clipboard managers)
-/// and document the residual caveat in the README.
-@MainActor
-enum PasteboardPrivacy {
-    static func markSensitive(_ pasteboard: NSPasteboard) {
-        pasteboard.setString(
-            "", forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
-        pasteboard.setString(
-            "", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
     }
 }
 

@@ -16,11 +16,23 @@ final class QuickAccessPanelController {
     private var dismissTask: Task<Void, Never>?
     private var autoDismissDelay: Double = 0
     private var defaultSaveDirectory: () -> URL
+    private let openEditor: (URL) -> Void
 
     private let panelSize = NSSize(width: 224, height: 190)
 
-    init(defaultSaveDirectory: @escaping () -> URL) {
+    init(
+        defaultSaveDirectory: @escaping () -> URL,
+        openEditor: @escaping (URL) -> Void
+    ) {
         self.defaultSaveDirectory = defaultSaveDirectory
+        self.openEditor = openEditor
+    }
+
+    /// Clicking the thumbnail (or the pencil button) opens the editor.
+    func editCurrent() {
+        guard let url = currentURL else { return }
+        dismiss()
+        openEditor(url)
     }
 
     func show(fileURL: URL, savedToDisk: Bool, dismissAfter seconds: Double) {
@@ -172,7 +184,8 @@ struct QuickAccessCardView: View {
                             } else {
                                 controller.resumeAutoDismiss()
                             }
-                        })
+                        },
+                        onClick: { controller.editCurrent() })
                     if isHovered {
                         actionOverlay
                             .transition(.opacity.animation(.easeInOut(duration: 0.15)))
@@ -212,6 +225,7 @@ struct QuickAccessCardView: View {
                 .allowsHitTesting(false)
             VStack {
                 HStack {
+                    iconButton("pencil.circle.fill") { controller.editCurrent() }
                     Spacer()
                     iconButton("xmark.circle.fill") { controller.dismiss() }
                 }

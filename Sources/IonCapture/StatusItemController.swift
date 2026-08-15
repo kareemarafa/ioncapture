@@ -62,6 +62,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(timedItem)
         menu.addItem(.separator())
 
+        let annotateItem = makeItem("Annotate Last Capture", #selector(annotateLast))
+        annotateItem.isEnabled = !historyStore.history.entries.isEmpty
+        menu.addItem(annotateItem)
         menu.addItem(makeRecentCapturesItem())
         menu.addItem(.separator())
 
@@ -126,6 +129,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     @objc private func timed3() { coordinator.captureFullscreenAfterDelay(seconds: 3) }
     @objc private func timed10() { coordinator.captureFullscreenAfterDelay(seconds: 10) }
     @objc private func showPreferences() { openPreferences() }
+
+    @objc private func annotateLast() {
+        guard let url = historyStore.prunedHistory().entries.first else { return }
+        EditorWindowController.open(fileURL: url)
+    }
 
     @objc private func revealRecent(_ sender: NSMenuItem) {
         guard let url = sender.representedObject as? URL else { return }

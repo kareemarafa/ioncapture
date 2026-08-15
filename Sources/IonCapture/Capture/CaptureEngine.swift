@@ -6,12 +6,17 @@ enum CaptureEngineError: Error, LocalizedError {
     case displayNotFound
     case windowNotFound
     case emptySelection
+    case permissionStale
 
     var errorDescription: String? {
         switch self {
         case .displayNotFound: "The target display is no longer available."
         case .windowNotFound: "The target window is no longer available."
         case .emptySelection: "The selection was empty."
+        case .permissionStale:
+            "macOS revoked Screen Recording access after the app was updated. "
+            + "Toggle IonCapture off and on in System Settings → Privacy & "
+            + "Security → Screen & System Audio Recording, then try again."
         }
     }
 }
@@ -37,10 +42,7 @@ final class CaptureEngine {
     ) async throws -> CapturedImage {
         let content = try await SCShareableContent.excludingDesktopWindows(
             false, onScreenWindowsOnly: true)
-        guard let display = content.displays.first(where: { $0.displayID == displayID })
-        else {
-            throw CaptureEngineError.displayNotFound
-        }
+        let display = try requireDisplay(displayID, in: content)
 
         let aligned = SelectionGeometry.pixelAligned(globalRect, scale: scale)
         let sourceRect = aligned.offsetBy(
@@ -67,10 +69,7 @@ final class CaptureEngine {
     ) async throws -> CapturedImage {
         let content = try await SCShareableContent.excludingDesktopWindows(
             false, onScreenWindowsOnly: true)
-        guard let display = content.displays.first(where: { $0.displayID == displayID })
-        else {
-            throw CaptureEngineError.displayNotFound
-        }
+        let display = try requireDisplay(displayID, in: content)
 
         let configuration = makeConfiguration(
             pointSize: display.frame.size, scale: scale, showsCursor: showsCursor)
@@ -101,6 +100,19 @@ final class CaptureEngine {
     }
 
     // MARK: - Helpers
+
+    /// Granted-but-stale Screen Recording access makes ScreenCaptureKit
+    /// return empty content instead of throwing — surface that clearly.
+    private func requireDisplay(
+        _ displayID: CGDirectDisplayID, in content: SCShareableContent
+    ) throws -> SCDisplay {
+        if let display = content.displays.first(where: { $0.displayID == displayID }) {
+            return display
+        }
+        throw content.displays.isEmpty
+            ? CaptureEngineError.permissionStale
+            : CaptureEngineError.displayNotFound
+    }
 
     private func makeConfiguration(
         pointSize: CGSize,

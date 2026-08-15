@@ -74,7 +74,8 @@ final class AppContainer: NSObject {
         self.settingsModel = settingsModel
         self.historyStore = HistoryStore()
         self.quickAccess = QuickAccessPanelController(
-            defaultSaveDirectory: { settingsModel.settings.resolvedSaveDirectory })
+            defaultSaveDirectory: { settingsModel.settings.resolvedSaveDirectory },
+            openEditor: { url in EditorWindowController.open(fileURL: url) })
         self.router = PostCaptureRouter(
             settingsProvider: { settingsModel.settings },
             historyStore: historyStore,

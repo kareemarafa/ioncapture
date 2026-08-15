@@ -9,8 +9,8 @@ import ScreenCaptureKit
 @MainActor
 enum SelfTest {
 
-    static func run() async -> Never {
-        print("IonCapture self-test")
+    static func run(editorPipeline: Bool = false) async -> Never {
+        print("IonCapture self-test\(editorPipeline ? " (editor pipeline)" : "")")
         print("bundle: \(Bundle.main.bundleIdentifier ?? "<none>")")
 
         guard CGPreflightScreenCaptureAccess() else {
@@ -31,9 +31,30 @@ enum SelfTest {
         let scale = screen.backingScaleFactor
         let displayID = screen.displayID
 
+        for item in NSScreen.screens {
+            print("NSScreen: \(item.localizedName) id=\(item.displayID) "
+                + "frame=\(item.frame) scale=\(item.backingScaleFactor)")
+        }
+        do {
+            let content = try await SCShareableContent.excludingDesktopWindows(
+                false, onScreenWindowsOnly: true)
+            for display in content.displays {
+                print("SCDisplay: id=\(display.displayID) frame=\(display.frame)")
+            }
+        } catch {
+            print("SCShareableContent error: \(error)")
+        }
+        print("using displayID=\(displayID)")
+
         // Per-user 0700 temp dir + atomic writes: a fixed path in shared /tmp
         // would be a symlink-following overwrite primitive (CWE-59).
         let outputDir = FileManager.default.temporaryDirectory
+
+        if editorPipeline {
+            await runEditorPipeline(
+                engine: engine, displayID: displayID, scale: scale,
+                outputDir: outputDir)
+        }
         do {
             let full = try await engine.captureDisplay(
                 displayID: displayID, scale: scale, showsCursor: false)
@@ -66,6 +87,87 @@ enum SelfTest {
                 exit(1)
             }
 
+            print("RESULT: PASS")
+            exit(0)
+        } catch {
+            print("RESULT: FAIL — \(error)")
+            exit(1)
+        }
+    }
+
+    /// Renders one of every annotation kind through the real flatten path
+    /// over a live capture, applies a crop, and checks the output geometry.
+    private static func runEditorPipeline(
+        engine: CaptureEngine,
+        displayID: CGDirectDisplayID,
+        scale: CGFloat,
+        outputDir: URL
+    ) async -> Never {
+        do {
+            let base = try await engine.captureArea(
+                globalRect: CGRect(x: 40, y: 40, width: 800, height: 500),
+                displayID: displayID, scale: scale)
+
+            let style = AnnotationStyle(color: .red, lineWidth: 4)
+            var pen = Annotation(
+                kind: .pen, start: .zero, end: .zero,
+                style: AnnotationStyle(color: .purple, lineWidth: 4))
+            pen.points = stride(from: CGFloat(0), through: 200, by: 10)
+                .map { offset in
+                    CGPoint(x: 60 + offset, y: 400 + 30 * sin(offset / 20))
+                }
+            var highlight = Annotation(
+                kind: .highlighter, start: .zero, end: .zero,
+                style: AnnotationStyle(color: .yellow, lineWidth: 5))
+            highlight.points = [CGPoint(x: 320, y: 90), CGPoint(x: 560, y: 90)]
+            var text = Annotation(
+                kind: .text, start: CGPoint(x: 330, y: 300),
+                end: CGPoint(x: 560, y: 340),
+                style: AnnotationStyle(color: .white, lineWidth: 4, fontSize: 28))
+            text.text = "IonCapture editor"
+            var counter = Annotation(
+                kind: .counter, start: CGPoint(x: 620, y: 400),
+                end: CGPoint(x: 620, y: 400),
+                style: AnnotationStyle(color: .blue, lineWidth: 4))
+            counter.number = 1
+
+            let state = EditorState()
+                .adding(Annotation(
+                    kind: .arrow, start: CGPoint(x: 80, y: 80),
+                    end: CGPoint(x: 240, y: 200), style: style))
+                .adding(Annotation(
+                    kind: .line, start: CGPoint(x: 80, y: 240),
+                    end: CGPoint(x: 240, y: 240),
+                    style: AnnotationStyle(color: .green, lineWidth: 4)))
+                .adding(Annotation(
+                    kind: .rectangle, start: CGPoint(x: 300, y: 60),
+                    end: CGPoint(x: 580, y: 160),
+                    style: AnnotationStyle(color: .blue, lineWidth: 4)))
+                .adding(Annotation(
+                    kind: .ellipse, start: CGPoint(x: 300, y: 180),
+                    end: CGPoint(x: 460, y: 280),
+                    style: AnnotationStyle(color: .orange, lineWidth: 4)))
+                .adding(pen)
+                .adding(highlight)
+                .adding(text)
+                .adding(counter)
+                .adding(Annotation(
+                    kind: .blur, start: CGPoint(x: 600, y: 60),
+                    end: CGPoint(x: 760, y: 180), style: style))
+                .withCrop(CGRect(x: 20, y: 20, width: 740, height: 440))
+
+            let flattened = AnnotationRenderer.flatten(
+                baseImage: base.image, state: state, scale: scale)
+            let url = outputDir.appendingPathComponent("ioncapture-selftest-editor.png")
+            try ImageEncoder.encode(flattened, as: .png, scale: scale)
+                .write(to: url, options: .atomic)
+            print("editor: \(flattened.width)x\(flattened.height)px -> \(url.path)")
+
+            let expected = (Int(740 * scale), Int(440 * scale))
+            guard flattened.width == expected.0, flattened.height == expected.1 else {
+                print("RESULT: FAIL — crop expected \(expected)")
+                exit(1)
+            }
             print("RESULT: PASS")
             exit(0)
         } catch {

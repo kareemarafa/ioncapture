@@ -12,6 +12,7 @@ struct FileDragView: NSViewRepresentable {
     let preview: NSImage?
     let onDragStarted: () -> Void
     let onDragEnded: (_ dropped: Bool) -> Void
+    var onClick: () -> Void = {}
 
     func makeNSView(context: Context) -> FileDragNSView {
         let view = FileDragNSView()
@@ -28,6 +29,7 @@ struct FileDragView: NSViewRepresentable {
         view.preview = preview
         view.onDragStarted = onDragStarted
         view.onDragEnded = onDragEnded
+        view.onClick = onClick
     }
 }
 
@@ -37,6 +39,7 @@ final class FileDragNSView: NSView, NSDraggingSource {
     var preview: NSImage?
     var onDragStarted: () -> Void = {}
     var onDragEnded: (_ dropped: Bool) -> Void = { _ in }
+    var onClick: () -> Void = {}
 
     private var mouseDownLocation: NSPoint?
 
@@ -62,6 +65,14 @@ final class FileDragNSView: NSView, NSDraggingSource {
 
         onDragStarted()
         beginDraggingSession(with: [item], event: event, source: self)
+    }
+
+    // A press that never became a drag is a click (opens the editor).
+    override func mouseUp(with event: NSEvent) {
+        if mouseDownLocation != nil {
+            mouseDownLocation = nil
+            onClick()
+        }
     }
 
     // MARK: - NSDraggingSource

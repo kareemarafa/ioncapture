@@ -1,0 +1,236 @@
+import AppKit
+import SwiftUI
+
+/// CleanShot-style Quick Access Overlay: a floating thumbnail in the
+/// bottom-left corner after each capture. No editor — just drag-out,
+/// Copy, Save/Reveal and Close. Panel setup ported from better-shot's
+/// PreviewOverlay (BSD-3, see THIRD_PARTY_LICENSES.md).
+@MainActor
+@Observable
+final class QuickAccessPanelController {
+
+    private(set) var currentURL: URL?
+    private(set) var savedToDisk = false
+
+    private var panel: NSPanel?
+    private var dismissTask: Task<Void, Never>?
+    private var defaultSaveDirectory: () -> URL
+
+    private let panelSize = NSSize(width: 224, height: 190)
+
+    init(defaultSaveDirectory: @escaping () -> URL) {
+        self.defaultSaveDirectory = defaultSaveDirectory
+    }
+
+    func show(fileURL: URL, savedToDisk: Bool, dismissAfter seconds: Double) {
+        dismissTask?.cancel()
+        currentURL = fileURL
+        self.savedToDisk = savedToDisk
+
+        if panel == nil {
+            createPanel()
+        }
+        positionPanel()
+        panel?.orderFrontRegardless()
+
+        guard seconds > 0 else { return }
+        dismissTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
+            self?.dismiss()
+        }
+    }
+
+    func dismiss() {
+        dismissTask?.cancel()
+        dismissTask = nil
+        panel?.orderOut(nil)
+        panel = nil
+        currentURL = nil
+    }
+
+    /// Called on hover so the panel doesn't vanish mid-interaction.
+    func pauseAutoDismiss() {
+        dismissTask?.cancel()
+        dismissTask = nil
+    }
+
+    // MARK: - Actions
+
+    func copyToClipboard() {
+        guard let url = currentURL, let image = NSImage(contentsOf: url) else { return }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.writeObjects([image])
+        dismiss()
+    }
+
+    func saveOrReveal() {
+        guard let url = currentURL else { return }
+        if savedToDisk {
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+            dismiss()
+        } else {
+            presentSavePanel(for: url)
+        }
+    }
+
+    private func presentSavePanel(for temporaryURL: URL) {
+        let savePanel = NSSavePanel()
+        savePanel.directoryURL = defaultSaveDirectory()
+        savePanel.nameFieldStringValue = temporaryURL.lastPathComponent
+        NSApp.activate(ignoringOtherApps: true)
+        savePanel.begin { [weak self] response in
+            guard response == .OK, let destination = savePanel.url else { return }
+            do {
+                if FileManager.default.fileExists(atPath: destination.path) {
+                    try FileManager.default.removeItem(at: destination)
+                }
+                try FileManager.default.copyItem(at: temporaryURL, to: destination)
+                Task { @MainActor [weak self] in self?.dismiss() }
+            } catch {
+                Task { @MainActor in
+                    let alert = NSAlert()
+                    alert.messageText = "Could not save screenshot"
+                    alert.informativeText = error.localizedDescription
+                    alert.runModal()
+                }
+            }
+        }
+    }
+
+    // MARK: - Panel
+
+    private func createPanel() {
+        let panel = NSPanel(
+            contentRect: NSRect(origin: .zero, size: panelSize),
+            styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
+            backing: .buffered,
+            defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.level = .floating
+        panel.hidesOnDeactivate = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.contentView = NSHostingView(
+            rootView: QuickAccessCardView(controller: self))
+        self.panel = panel
+    }
+
+    private func positionPanel() {
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { $0.frame.contains(mouse) }
+            ?? NSScreen.main
+        guard let panel, let screen else { return }
+        let frame = screen.visibleFrame
+        panel.setFrame(
+            NSRect(
+                origin: NSPoint(x: frame.minX + 12, y: frame.minY + 12),
+                size: panelSize),
+            display: true)
+    }
+}
+
+// MARK: - Card view
+
+struct QuickAccessCardView: View {
+    let controller: QuickAccessPanelController
+    @State private var isHovered = false
+    @State private var thumbnail: NSImage?
+
+    private let cardSize = CGSize(width: 176, height: 132)
+
+    var body: some View {
+        Group {
+            if let image = thumbnail {
+                ZStack {
+                    Image(nsImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(maxWidth: cardSize.width, maxHeight: cardSize.height)
+                    if isHovered {
+                        actionOverlay
+                            .transition(.opacity.animation(.easeInOut(duration: 0.15)))
+                    }
+                }
+                .frame(width: cardSize.width, height: cardSize.height)
+                .background(.black.opacity(0.2))
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(.white.opacity(0.25), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+                .onHover { hovering in
+                    withAnimation(.easeInOut(duration: 0.15)) { isHovered = hovering }
+                    if hovering { controller.pauseAutoDismiss() }
+                }
+                .onDrag {
+                    if let url = controller.currentURL {
+                        return NSItemProvider(object: url as NSURL)
+                    }
+                    return NSItemProvider(object: image)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .padding(.leading, 16)
+        .padding(.bottom, 16)
+        .onChange(of: controller.currentURL) { _, newURL in
+            loadThumbnail(from: newURL)
+        }
+        .onAppear { loadThumbnail(from: controller.currentURL) }
+    }
+
+    private var actionOverlay: some View {
+        ZStack {
+            Color.black.opacity(0.45)
+            VStack {
+                HStack {
+                    Spacer()
+                    iconButton("xmark.circle.fill") { controller.dismiss() }
+                }
+                Spacer()
+                HStack(spacing: 8) {
+                    pillButton("Copy") { controller.copyToClipboard() }
+                    pillButton(controller.savedToDisk ? "Reveal" : "Save…") {
+                        controller.saveOrReveal()
+                    }
+                }
+            }
+            .padding(8)
+        }
+    }
+
+    private func loadThumbnail(from url: URL?) {
+        guard let url else {
+            thumbnail = nil
+            return
+        }
+        thumbnail = NSImage(contentsOf: url)
+    }
+
+    private func iconButton(
+        _ systemName: String, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.white, .white.opacity(0.25))
+                .font(.system(size: 17))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func pillButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.black.opacity(0.85))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(.white.opacity(0.9), in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}

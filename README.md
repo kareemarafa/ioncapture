@@ -1,0 +1,49 @@
+# IonCapture
+
+A native macOS menu bar screenshot app replicating **CleanShot X's basic
+capture features** — strictly local. No cloud, no accounts, no analytics,
+no network code, and no post-capture editor.
+
+## Features
+
+- **Capture Area** — crosshair overlay with drag selection, live W×H readout,
+  works across multiple displays. `⌃⇧A`
+- **Capture Window** — hover to highlight, click to capture. `⌃⇧W`
+- **Capture Fullscreen** — display under the cursor, or every display. `⌃⇧F`
+- **Capture Previous Area** — instantly repeats the last selection. `⌃⇧R`
+- **Timed capture** — fullscreen after 3 or 10 seconds (menu bar).
+- **Quick Access Overlay** — CleanShot-style floating thumbnail after capture:
+  drag it into any app, or Copy / Save / Reveal / Close. No editor.
+- **Recent captures** in the menu bar; **Preferences** for save location,
+  PNG/JPEG, filename template, hotkeys (fully customizable recorders),
+  Retina downscaling, sounds, notifications, launch at login.
+
+## Build
+
+Requires Xcode 27 (the build script points `DEVELOPER_DIR` at
+`/Applications/Xcode.app` automatically — no `xcode-select` change needed).
+
+```sh
+Scripts/build-app.sh            # → build/IonCapture.app
+open build/IonCapture.app
+```
+
+First run: grant **Screen Recording** access in System Settings →
+Privacy & Security → Screen & System Audio Recording, then relaunch.
+The script signs with your Apple Development identity when present so the
+permission grant survives rebuilds (ad-hoc fallback otherwise).
+
+## Verify
+
+```sh
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test   # unit tests (Core)
+open -W build/IonCapture.app --args --selftest                        # end-to-end capture check
+```
+
+## Architecture
+
+See `docs/ARCHITECTURE.md`. Core logic (settings, geometry, filename
+templating, history) lives in the UI-free `IonCaptureCore` module with
+unit tests; the app layer is AppKit + SwiftUI on ScreenCaptureKit
+(macOS 14+). Selected patterns ported from BSD-3-licensed projects —
+see `THIRD_PARTY_LICENSES.md`.

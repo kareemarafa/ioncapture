@@ -1,0 +1,134 @@
+import AppKit
+import KeyboardShortcuts
+
+/// The menu bar presence: capture actions, recent captures, preferences, quit.
+@MainActor
+final class StatusItemController: NSObject, NSMenuDelegate {
+
+    private let statusItem: NSStatusItem
+    private let coordinator: CaptureCoordinator
+    private let historyStore: HistoryStore
+    private let openPreferences: () -> Void
+
+    init(
+        coordinator: CaptureCoordinator,
+        historyStore: HistoryStore,
+        openPreferences: @escaping () -> Void
+    ) {
+        self.statusItem = NSStatusBar.system.statusItem(
+            withLength: NSStatusItem.variableLength)
+        self.coordinator = coordinator
+        self.historyStore = historyStore
+        self.openPreferences = openPreferences
+        super.init()
+
+        if let button = statusItem.button {
+            button.image = NSImage(
+                systemSymbolName: "camera.viewfinder",
+                accessibilityDescription: "IonCapture")
+        }
+
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
+
+        coordinator.onCountdownTick = { [weak self] remaining in
+            guard let button = self?.statusItem.button else { return }
+            button.title = remaining.map { " \($0)" } ?? ""
+        }
+    }
+
+    // Rebuild each time so the recent-captures list stays fresh.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+
+        menu.addItem(makeCaptureItem(
+            "Capture Area", #selector(captureArea), shortcut: .captureArea))
+        menu.addItem(makeCaptureItem(
+            "Capture Window", #selector(captureWindow), shortcut: .captureWindow))
+        menu.addItem(makeCaptureItem(
+            "Capture Fullscreen", #selector(captureFullscreen),
+            shortcut: .captureFullscreen))
+        menu.addItem(makeCaptureItem(
+            "Capture Previous Area", #selector(capturePreviousArea),
+            shortcut: .capturePreviousArea))
+        menu.addItem(.separator())
+
+        let timedMenu = NSMenu()
+        timedMenu.addItem(makeItem("Capture Fullscreen in 3 Seconds", #selector(timed3)))
+        timedMenu.addItem(makeItem("Capture Fullscreen in 10 Seconds", #selector(timed10)))
+        let timedItem = NSMenuItem(title: "Timed Capture", action: nil, keyEquivalent: "")
+        timedItem.submenu = timedMenu
+        menu.addItem(timedItem)
+        menu.addItem(.separator())
+
+        menu.addItem(makeRecentCapturesItem())
+        menu.addItem(.separator())
+
+        let preferencesItem = makeItem("Preferences…", #selector(showPreferences))
+        preferencesItem.keyEquivalent = ","
+        menu.addItem(preferencesItem)
+
+        let quitItem = NSMenuItem(
+            title: "Quit IonCapture",
+            action: #selector(NSApplication.terminate(_:)),
+            keyEquivalent: "q")
+        menu.addItem(quitItem)
+    }
+
+    // MARK: - Item builders
+
+    private func makeItem(_ title: String, _ action: Selector) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        return item
+    }
+
+    private func makeCaptureItem(
+        _ title: String, _ action: Selector, shortcut: KeyboardShortcuts.Name
+    ) -> NSMenuItem {
+        let item = makeItem(title, action)
+        item.setShortcut(for: shortcut)
+        return item
+    }
+
+    private func makeRecentCapturesItem() -> NSMenuItem {
+        let recentMenu = NSMenu()
+        let entries = historyStore.prunedHistory().entries
+        if entries.isEmpty {
+            let empty = NSMenuItem(
+                title: "No Captures Yet", action: nil, keyEquivalent: "")
+            empty.isEnabled = false
+            recentMenu.addItem(empty)
+        } else {
+            for url in entries {
+                let item = NSMenuItem(
+                    title: url.lastPathComponent,
+                    action: #selector(revealRecent(_:)),
+                    keyEquivalent: "")
+                item.target = self
+                item.representedObject = url
+                recentMenu.addItem(item)
+            }
+        }
+        let recentItem = NSMenuItem(
+            title: "Recent Captures", action: nil, keyEquivalent: "")
+        recentItem.submenu = recentMenu
+        return recentItem
+    }
+
+    // MARK: - Actions
+
+    @objc private func captureArea() { coordinator.captureArea() }
+    @objc private func captureWindow() { coordinator.captureWindow() }
+    @objc private func captureFullscreen() { coordinator.captureFullscreen() }
+    @objc private func capturePreviousArea() { coordinator.capturePreviousArea() }
+    @objc private func timed3() { coordinator.captureFullscreenAfterDelay(seconds: 3) }
+    @objc private func timed10() { coordinator.captureFullscreenAfterDelay(seconds: 10) }
+    @objc private func showPreferences() { openPreferences() }
+
+    @objc private func revealRecent(_ sender: NSMenuItem) {
+        guard let url = sender.representedObject as? URL else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+}

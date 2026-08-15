@@ -34,6 +34,11 @@ final class AreaSelectionView: NSView {
 
     override var acceptsFirstResponder: Bool { true }
 
+    // One overlay window exists per screen but only one can be key. Without
+    // this, the first click on another screen's overlay is consumed to make
+    // that window key and the drag never starts.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         window?.makeFirstResponder(self)

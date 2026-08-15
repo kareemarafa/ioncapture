@@ -30,6 +30,10 @@ final class WindowPickerView: NSView {
 
     override var acceptsFirstResponder: Bool { true }
 
+    // Same first-click issue as AreaSelectionView: picking a window on the
+    // non-key screen must work on the first click.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         window?.makeFirstResponder(self)

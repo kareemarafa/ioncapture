@@ -36,8 +36,12 @@ enum PasteboardWriter {
     private static let transientType =
         NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
 
-    static func copy(image: CGImage, scale: CGFloat, fileURL: URL? = nil) {
-        let pasteboard = NSPasteboard.general
+    static func copy(
+        image: CGImage,
+        scale: CGFloat,
+        fileURL: URL? = nil,
+        to pasteboard: NSPasteboard = .general
+    ) {
         pasteboard.clearContents()
 
         let item = NSPasteboardItem()

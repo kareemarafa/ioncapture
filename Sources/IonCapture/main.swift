@@ -17,6 +17,11 @@ if CommandLine.arguments.contains("--check-permission") {
     RunLoop.main.run()
 }
 
+if CommandLine.arguments.contains("--selftest-clipboard") {
+    Task { await SelfTest.runClipboardProbe() }
+    RunLoop.main.run()
+}
+
 if CommandLine.arguments.contains("--selftest")
     || CommandLine.arguments.contains("--selftest-editor") {
     let editorPipeline = CommandLine.arguments.contains("--selftest-editor")

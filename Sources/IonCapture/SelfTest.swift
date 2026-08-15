@@ -101,6 +101,53 @@ enum SelfTest {
         }
     }
 
+    /// Verifies the editor's flatten -> clipboard pipeline on a scratch
+    /// pasteboard (never touches the user's real clipboard).
+    static func runClipboardProbe() async -> Never {
+        guard CGPreflightScreenCaptureAccess() else {
+            print("RESULT: PERMISSION_MISSING")
+            exit(2)
+        }
+        let engine = CaptureEngine()
+        guard let screen = NSScreen.main else {
+            print("RESULT: FAIL — no screen")
+            exit(1)
+        }
+        do {
+            let base = try await engine.captureArea(
+                globalRect: CGRect(x: 60, y: 60, width: 300, height: 200),
+                displayID: screen.displayID, scale: screen.backingScaleFactor)
+            let state = EditorState().adding(Annotation(
+                kind: .arrow, start: CGPoint(x: 20, y: 20),
+                end: CGPoint(x: 200, y: 150),
+                style: AnnotationStyle(color: .red, lineWidth: 4)))
+            let flattened = AnnotationRenderer.flatten(
+                baseImage: base.image, state: state, scale: base.scale)
+
+            let scratch = NSPasteboard(name: NSPasteboard.Name("ioncapture-probe"))
+            PasteboardWriter.copy(
+                image: flattened, scale: base.scale, to: scratch)
+
+            let types = (scratch.pasteboardItems ?? [])
+                .map { $0.types.map(\.rawValue).joined(separator: ",") }
+                .joined(separator: " | ")
+            let pngBytes = scratch.data(forType: .png)?.count ?? 0
+            print("pasteboard items: \(types)")
+            print("png bytes: \(pngBytes)")
+            scratch.releaseGlobally()
+
+            guard pngBytes > 1000 else {
+                print("RESULT: FAIL — png data missing/too small")
+                exit(1)
+            }
+            print("RESULT: PASS")
+            exit(0)
+        } catch {
+            print("RESULT: FAIL — \(error)")
+            exit(1)
+        }
+    }
+
     /// Renders one of every annotation kind through the real flatten path
     /// over a live capture, applies a crop, and checks the output geometry.
     private static func runEditorPipeline(

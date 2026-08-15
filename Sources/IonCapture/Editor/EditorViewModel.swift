@@ -78,7 +78,23 @@ final class EditorViewModel {
     }
 
     func copyToClipboard() {
-        PasteboardWriter.copy(image: flattened(), scale: scale)
+        let image = flattened()
+        // Stage the flattened result as a real temp file too: some paste
+        // targets only take file references, and the original capture file
+        // doesn't contain unsaved annotations. The hourly sweep cleans it up.
+        var stagedURL: URL?
+        let directory = TemporaryCaptureCleaner.directory
+        if let data = try? ImageEncoder.encode(image, as: .png, scale: scale) {
+            try? FileManager.default.createDirectory(
+                at: directory, withIntermediateDirectories: true)
+            let baseName = fileURL.deletingPathExtension().lastPathComponent
+            let staged = directory.appendingPathComponent(
+                "\(baseName) annotated.png")
+            if (try? data.write(to: staged, options: .atomic)) != nil {
+                stagedURL = staged
+            }
+        }
+        PasteboardWriter.copy(image: image, scale: scale, fileURL: stagedURL)
     }
 
     /// Writes the flattened image over the capture file. Throws so the

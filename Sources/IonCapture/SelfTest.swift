@@ -87,6 +87,12 @@ enum SelfTest {
                 exit(1)
             }
 
+            let padded = ImagePadder.padded(area.image, scale: scale, enabled: true)
+            let paddedURL = outputDir.appendingPathComponent("ioncapture-selftest-padded.png")
+            try ImageEncoder.encode(padded, as: .png, scale: scale)
+                .write(to: paddedURL, options: .atomic)
+            print("padded: \(padded.width)x\(padded.height)px -> \(paddedURL.path)")
+
             print("RESULT: PASS")
             exit(0)
         } catch {

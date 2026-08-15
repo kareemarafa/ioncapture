@@ -172,6 +172,14 @@ private struct AdvancedSettingsTab: View {
                        isOn: binding(\.showCursorInFullscreen))
                 Toggle("Downscale Retina captures to 1x",
                        isOn: binding(\.downscaleRetina))
+                Toggle("Add space around captures",
+                       isOn: binding(\.padCaptures))
+                if model.settings.padCaptures {
+                    Text("30 px of white space on every side, "
+                        + "with a drop shadow under the capture.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .formStyle(.grouped)

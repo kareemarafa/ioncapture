@@ -17,6 +17,7 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertFalse(settings.captureAllDisplays)
         XCTAssertFalse(settings.showCursorInFullscreen)
         XCTAssertFalse(settings.downscaleRetina)
+        XCTAssertFalse(settings.padCaptures)
     }
 
     func testWithReturnsModifiedCopyWithoutTouchingOriginal() {

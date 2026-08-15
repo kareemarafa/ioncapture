@@ -17,6 +17,8 @@ public struct AppSettings: Equatable, Codable, Sendable {
     public var captureAllDisplays: Bool
     public var showCursorInFullscreen: Bool
     public var downscaleRetina: Bool
+    /// White space + drop shadow around every capture (CleanShot-style frame).
+    public var padCaptures: Bool
 
     public static let `default` = AppSettings(
         saveDirectoryPath: "~/Desktop",
@@ -31,7 +33,8 @@ public struct AppSettings: Equatable, Codable, Sendable {
         showNotification: true,
         captureAllDisplays: false,
         showCursorInFullscreen: false,
-        downscaleRetina: false)
+        downscaleRetina: false,
+        padCaptures: false)
 
     /// Returns a copy with the changes applied by `configure`; `self` is untouched.
     public func with(_ configure: (inout AppSettings) -> Void) -> AppSettings {
@@ -77,6 +80,8 @@ public struct AppSettings: Equatable, Codable, Sendable {
             ?? defaults.showCursorInFullscreen
         downscaleRetina = (try? container.decode(Bool.self, forKey: .downscaleRetina))
             ?? defaults.downscaleRetina
+        padCaptures = (try? container.decode(Bool.self, forKey: .padCaptures))
+            ?? defaults.padCaptures
     }
 
     public init(
@@ -92,7 +97,8 @@ public struct AppSettings: Equatable, Codable, Sendable {
         showNotification: Bool,
         captureAllDisplays: Bool,
         showCursorInFullscreen: Bool,
-        downscaleRetina: Bool
+        downscaleRetina: Bool,
+        padCaptures: Bool
     ) {
         self.saveDirectoryPath = saveDirectoryPath
         self.format = format
@@ -107,6 +113,7 @@ public struct AppSettings: Equatable, Codable, Sendable {
         self.captureAllDisplays = captureAllDisplays
         self.showCursorInFullscreen = showCursorInFullscreen
         self.downscaleRetina = downscaleRetina
+        self.padCaptures = padCaptures
     }
 }
 

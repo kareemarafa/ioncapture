@@ -89,9 +89,11 @@ final class PostCaptureRouter {
         input: ImageBox, scale: CGFloat, settings: AppSettings
     ) async throws -> ProcessedCapture {
         try await Task.detached(priority: .userInitiated) {
-            let final = ImageScaler.downscaledIfNeeded(
+            let scaled = ImageScaler.downscaledIfNeeded(
                 input.image, scale: scale, enabled: settings.downscaleRetina)
             let effectiveScale = (settings.downscaleRetina && scale > 1) ? 1 : scale
+            let final = ImagePadder.padded(
+                scaled, scale: effectiveScale, enabled: settings.padCaptures)
             let data = try ImageEncoder.encode(
                 final, as: settings.format, scale: effectiveScale)
             let url = try writeFile(data: data, settings: settings)

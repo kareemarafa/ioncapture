@@ -40,6 +40,15 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test   # unit tes
 open -W build/IonCapture.app --args --selftest                        # end-to-end capture check
 ```
 
+## Privacy notes
+
+Everything stays on this Mac — the app contains no networking code at all.
+One OS-level caveat: with "Copy to clipboard" enabled (the default), macOS
+Universal Clipboard may sync the copied image to your other Apple devices;
+macOS offers no public opt-out. IonCapture marks clipboard writes with the
+standard transient/concealed types so well-behaved clipboard managers skip
+them, saves files owner-only (0600), and cleans its temp captures on quit.
+
 ## Architecture
 
 See `docs/ARCHITECTURE.md`. Core logic (settings, geometry, filename

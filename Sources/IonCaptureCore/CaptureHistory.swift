@@ -17,6 +17,21 @@ public struct CaptureHistory: Equatable, Codable, Sendable {
         self.capacity = capacity
     }
 
+    // Persisted blobs are untrusted: a negative/zero capacity would trap in
+    // `Array.prefix` on the next capture, so clamp exactly like the public init.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let storedCapacity = (try? container.decode(Int.self, forKey: .capacity)) ?? 10
+        self.capacity = max(1, storedCapacity)
+        let storedEntries = (try? container.decode([URL].self, forKey: .entries)) ?? []
+        self.entries = Array(storedEntries.prefix(self.capacity))
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case entries
+        case capacity
+    }
+
     /// New history with `url` at the front; duplicates move instead of repeat,
     /// and the oldest entry falls off past `capacity`.
     public func adding(_ url: URL) -> CaptureHistory {
@@ -40,5 +55,21 @@ public struct LastAreaSelection: Equatable, Codable, Sendable {
     public init(rect: CGRect, displayID: UInt32) {
         self.rect = rect
         self.displayID = displayID
+    }
+
+    /// Persisted rects are untrusted: non-finite or absurd values would trap
+    /// in `Int(Double)` conversion inside the capture engine. Anything outside
+    /// plausible display geometry is rejected before use.
+    public var isPlausible: Bool {
+        let maxCoordinate: CGFloat = 65536
+        // rect.size (not rect.width/height, which take absolute values):
+        // our writer only persists normalized rects, so a negative size is
+        // corruption, not a backwards drag.
+        let values = [rect.origin.x, rect.origin.y, rect.size.width, rect.size.height]
+        guard values.allSatisfy({ $0.isFinite && abs($0) <= maxCoordinate }) else {
+            return false
+        }
+        guard rect.size.width > 0, rect.size.height > 0 else { return false }
+        return SelectionGeometry.meetsMinimumSize(rect)
     }
 }

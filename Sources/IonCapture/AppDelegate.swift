@@ -17,6 +17,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
         true
     }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        TemporaryCaptureCleaner.removeAll()
+    }
+}
+
+/// Clipboard-only captures land in a private temp folder; screenshots are
+/// sensitive, so they must not accumulate there indefinitely.
+@MainActor
+enum TemporaryCaptureCleaner {
+
+    static var directory: URL {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent("IonCapture", isDirectory: true)
+    }
+
+    /// On quit: drop the whole folder.
+    static func removeAll() {
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    /// On launch: sweep leftovers from a previous run older than a day
+    /// (recent ones are kept in case a Quick Access Overlay drag references them).
+    static func sweepStale(olderThan age: TimeInterval = 24 * 60 * 60) {
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: [.contentModificationDateKey])
+        else { return }
+        let cutoff = Date().addingTimeInterval(-age)
+        for file in files {
+            let modified = (try? file.resourceValues(
+                forKeys: [.contentModificationDateKey]))?.contentModificationDate
+            if let modified, modified < cutoff {
+                try? FileManager.default.removeItem(at: file)
+            }
+        }
+    }
 }
 
 /// Composition root: builds and owns every long-lived object.
@@ -61,6 +97,7 @@ final class AppContainer: NSObject {
             openPreferences: { preferencesWindow.show() })
         self.hotkeys = HotkeyManager(coordinator: coordinator)
         configureNotifications()
+        TemporaryCaptureCleaner.sweepStale()
     }
 
     // MARK: - Notifications (clicking one reveals the file)

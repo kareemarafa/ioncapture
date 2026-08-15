@@ -40,7 +40,11 @@ if [[ -z "${IDENTITY}" ]]; then
     echo "    Note: macOS may ask you to re-grant Screen Recording after rebuilds."
 fi
 
-echo "==> codesign (${IDENTITY})"
-codesign --force --sign "${IDENTITY}" "${APP_DIR}"
+# Hardened runtime blocks DYLD injection into a process that holds Screen
+# Recording access — without it, injected code could exfiltrate captures.
+echo "==> codesign (${IDENTITY}, hardened runtime)"
+codesign --force --options runtime \
+    --entitlements Resources/IonCapture.entitlements \
+    --sign "${IDENTITY}" "${APP_DIR}"
 
 echo "==> Done: ${APP_DIR}"

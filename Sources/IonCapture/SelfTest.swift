@@ -31,11 +31,15 @@ enum SelfTest {
         let scale = screen.backingScaleFactor
         let displayID = screen.displayID
 
+        // Per-user 0700 temp dir + atomic writes: a fixed path in shared /tmp
+        // would be a symlink-following overwrite primitive (CWE-59).
+        let outputDir = FileManager.default.temporaryDirectory
         do {
             let full = try await engine.captureDisplay(
                 displayID: displayID, scale: scale, showsCursor: false)
-            let fullURL = URL(fileURLWithPath: "/tmp/ioncapture-selftest-full.png")
-            try ImageEncoder.encode(full.image, as: .png).write(to: fullURL)
+            let fullURL = outputDir.appendingPathComponent("ioncapture-selftest-full.png")
+            try ImageEncoder.encode(full.image, as: .png)
+                .write(to: fullURL, options: .atomic)
             print("fullscreen: \(full.image.width)x\(full.image.height)px -> \(fullURL.path)")
 
             let expectedWidth = Int(screen.frame.width * scale)
@@ -50,8 +54,9 @@ enum SelfTest {
             let areaRect = CGRect(x: 50, y: 50, width: 120, height: 90)
             let area = try await engine.captureArea(
                 globalRect: areaRect, displayID: displayID, scale: scale)
-            let areaURL = URL(fileURLWithPath: "/tmp/ioncapture-selftest-area.png")
-            try ImageEncoder.encode(area.image, as: .png).write(to: areaURL)
+            let areaURL = outputDir.appendingPathComponent("ioncapture-selftest-area.png")
+            try ImageEncoder.encode(area.image, as: .png)
+                .write(to: areaURL, options: .atomic)
             print("area: \(area.image.width)x\(area.image.height)px -> \(areaURL.path)")
 
             guard area.image.width == Int(120 * scale),

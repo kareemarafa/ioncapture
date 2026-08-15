@@ -11,6 +11,8 @@ public enum FilenameTemplate {
 
     /// Characters that would break paths or Finder display if embedded in a name.
     private static let unsafeCharacters = CharacterSet(charactersIn: "/:\\")
+        .union(.controlCharacters)
+        .union(.newlines)
 
     public static func render(
         _ template: String,

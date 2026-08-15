@@ -82,6 +82,10 @@ final class PostCaptureRouter {
             fileExtension: settings.format.fileExtension,
             fileExists: { FileManager.default.fileExists(atPath: $0.path) })
         try data.write(to: url, options: .atomic)
+        // Screenshots are sensitive: keep them owner-only regardless of where
+        // the user pointed the save folder (shared or synced volumes included).
+        try? FileManager.default.setAttributes(
+            [.posixPermissions: 0o600], ofItemAtPath: url.path)
         return url
     }
 
@@ -97,6 +101,7 @@ final class PostCaptureRouter {
             objects.append(fileURL as NSURL)
         }
         pasteboard.writeObjects(objects)
+        PasteboardPrivacy.markSensitive(pasteboard)
     }
 
     // MARK: - Notification
@@ -121,6 +126,21 @@ final class PostCaptureRouter {
         alert.informativeText = error.localizedDescription
         NSApp.activate(ignoringOtherApps: true)
         alert.runModal()
+    }
+}
+
+/// Screenshots on the general pasteboard can leak: clipboard managers store
+/// them, and Universal Clipboard syncs them to the user's other devices.
+/// macOS has no public opt-out for Universal Clipboard, so we set the widely
+/// honored nspasteboard.org marker types (respected by clipboard managers)
+/// and document the residual caveat in the README.
+@MainActor
+enum PasteboardPrivacy {
+    static func markSensitive(_ pasteboard: NSPasteboard) {
+        pasteboard.setString(
+            "", forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
+        pasteboard.setString(
+            "", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
     }
 }
 

@@ -76,7 +76,7 @@ final class CaptureCoordinator {
 
     func capturePreviousArea() {
         run { [self] in
-            guard let last = historyStore.lastAreaSelection else {
+            guard let last = historyStore.lastAreaSelection, last.isPlausible else {
                 showInfo(
                     "No previous area",
                     "Capture an area first — then this repeats it instantly.")

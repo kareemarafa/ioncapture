@@ -62,6 +62,7 @@ final class QuickAccessPanelController {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.writeObjects([image])
+        PasteboardPrivacy.markSensitive(pasteboard)
         dismiss()
     }
 

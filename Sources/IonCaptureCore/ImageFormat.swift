@@ -78,7 +78,14 @@ public enum ImageEncodingError: Error, LocalizedError {
 
 /// Encodes a `CGImage` into file data for the chosen format via ImageIO.
 public enum ImageEncoder {
-    public static func encode(_ image: CGImage, as format: ImageFormat) throws -> Data {
+    /// `scale` is the backing scale the pixels were captured at (2 on Retina).
+    /// It's embedded as DPI (72 × scale) so viewers display the image at its
+    /// natural on-screen size instead of one point per pixel.
+    public static func encode(
+        _ image: CGImage,
+        as format: ImageFormat,
+        scale: CGFloat = 1
+    ) throws -> Data {
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(
             data, format.utType.identifier as CFString, 1, nil)
@@ -86,8 +93,11 @@ public enum ImageEncoder {
             throw ImageEncodingError.destinationCreationFailed
         }
 
+        let dotsPerInch = 72.0 * max(1, scale)
         let properties: [CFString: Any] = [
-            kCGImageDestinationLossyCompressionQuality: format.normalizedQuality
+            kCGImageDestinationLossyCompressionQuality: format.normalizedQuality,
+            kCGImagePropertyDPIWidth: dotsPerInch,
+            kCGImagePropertyDPIHeight: dotsPerInch,
         ]
         CGImageDestinationAddImage(destination, image, properties as CFDictionary)
         guard CGImageDestinationFinalize(destination) else {

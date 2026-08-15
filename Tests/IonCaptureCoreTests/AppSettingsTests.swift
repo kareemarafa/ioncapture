@@ -107,6 +107,34 @@ final class ImageFormatTests: XCTestCase {
         }
     }
 
+    // A 2x capture must carry 144 DPI so Preview/Finder show it at natural
+    // size instead of doubling it (Apple's screencapture does the same).
+    func testRetinaCaptureEmbedsScaledDPI() throws {
+        let image = try makeTestImage(width: 32, height: 16)
+        for format in [ImageFormat.png, .jpeg(quality: 0.9)] {
+            let data = try ImageEncoder.encode(image, as: format, scale: 2)
+            let dpi = try XCTUnwrap(readDPI(data))
+            XCTAssertEqual(dpi, 144, accuracy: 0.5)
+        }
+    }
+
+    func testDefaultScaleEmbeds72DPI() throws {
+        let image = try makeTestImage(width: 32, height: 16)
+        let data = try ImageEncoder.encode(image, as: .png)
+        let dpi = try XCTUnwrap(readDPI(data))
+        XCTAssertEqual(dpi, 72, accuracy: 0.5)
+    }
+
+    private func readDPI(_ data: Data) -> Double? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil)
+                as? [CFString: Any]
+        else {
+            return nil
+        }
+        return properties[kCGImagePropertyDPIWidth] as? Double
+    }
+
     private func makeTestImage(width: Int, height: Int) throws -> CGImage {
         let context = try XCTUnwrap(CGContext(
             data: nil, width: width, height: height,

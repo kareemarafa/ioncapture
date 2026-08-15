@@ -38,7 +38,7 @@ enum SelfTest {
             let full = try await engine.captureDisplay(
                 displayID: displayID, scale: scale, showsCursor: false)
             let fullURL = outputDir.appendingPathComponent("ioncapture-selftest-full.png")
-            try ImageEncoder.encode(full.image, as: .png)
+            try ImageEncoder.encode(full.image, as: .png, scale: scale)
                 .write(to: fullURL, options: .atomic)
             print("fullscreen: \(full.image.width)x\(full.image.height)px -> \(fullURL.path)")
 
@@ -55,7 +55,7 @@ enum SelfTest {
             let area = try await engine.captureArea(
                 globalRect: areaRect, displayID: displayID, scale: scale)
             let areaURL = outputDir.appendingPathComponent("ioncapture-selftest-area.png")
-            try ImageEncoder.encode(area.image, as: .png)
+            try ImageEncoder.encode(area.image, as: .png, scale: scale)
                 .write(to: areaURL, options: .atomic)
             print("area: \(area.image.width)x\(area.image.height)px -> \(areaURL.path)")
 

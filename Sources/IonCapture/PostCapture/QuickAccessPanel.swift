@@ -162,6 +162,17 @@ struct QuickAccessCardView: View {
                         .resizable()
                         .aspectRatio(contentMode: .fit)
                         .frame(maxWidth: cardSize.width, maxHeight: cardSize.height)
+                    FileDragView(
+                        fileURL: controller.currentURL,
+                        preview: image,
+                        onDragStarted: { controller.pauseAutoDismiss() },
+                        onDragEnded: { dropped in
+                            if dropped {
+                                controller.dismiss()
+                            } else {
+                                controller.resumeAutoDismiss()
+                            }
+                        })
                     if isHovered {
                         actionOverlay
                             .transition(.opacity.animation(.easeInOut(duration: 0.15)))
@@ -182,12 +193,6 @@ struct QuickAccessCardView: View {
                         controller.resumeAutoDismiss()
                     }
                 }
-                .onDrag {
-                    if let url = controller.currentURL {
-                        return NSItemProvider(object: url as NSURL)
-                    }
-                    return NSItemProvider(object: image)
-                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -201,7 +206,10 @@ struct QuickAccessCardView: View {
 
     private var actionOverlay: some View {
         ZStack {
+            // Scrim must not intercept events: drags start on the AppKit
+            // drag view beneath it; only the buttons stay clickable.
             Color.black.opacity(0.45)
+                .allowsHitTesting(false)
             VStack {
                 HStack {
                     Spacer()

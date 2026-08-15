@@ -36,16 +36,20 @@ final class PostCaptureRouter {
                 let processed = try await Self.processOffMain(
                     input: input, scale: scale, settings: settings)
                 self?.fanOut(
-                    image: processed.image.image, url: processed.url, settings: settings)
+                    image: processed.image.image,
+                    url: processed.url,
+                    scale: processed.scale,
+                    settings: settings)
             } catch {
                 self?.presentError(error)
             }
         }
     }
 
-    private func fanOut(image: CGImage, url: URL, settings: AppSettings) {
+    private func fanOut(image: CGImage, url: URL, scale: CGFloat, settings: AppSettings) {
         if settings.copyToClipboard {
-            copyToClipboard(image: image, fileURL: settings.saveToDisk ? url : nil)
+            copyToClipboard(
+                image: image, scale: scale, fileURL: settings.saveToDisk ? url : nil)
         }
         if settings.saveToDisk {
             historyStore.recordCapture(at: url)
@@ -76,6 +80,8 @@ final class PostCaptureRouter {
     private struct ProcessedCapture: @unchecked Sendable {
         let image: ImageBox
         let url: URL
+        /// Backing scale of the final pixels (1 after Retina downscaling).
+        let scale: CGFloat
     }
 
     private nonisolated static func processOffMain(
@@ -84,9 +90,12 @@ final class PostCaptureRouter {
         try await Task.detached(priority: .userInitiated) {
             let final = ImageScaler.downscaledIfNeeded(
                 input.image, scale: scale, enabled: settings.downscaleRetina)
-            let data = try ImageEncoder.encode(final, as: settings.format)
+            let effectiveScale = (settings.downscaleRetina && scale > 1) ? 1 : scale
+            let data = try ImageEncoder.encode(
+                final, as: settings.format, scale: effectiveScale)
             let url = try writeFile(data: data, settings: settings)
-            return ProcessedCapture(image: ImageBox(image: final), url: url)
+            return ProcessedCapture(
+                image: ImageBox(image: final), url: url, scale: effectiveScale)
         }.value
     }
 
@@ -121,11 +130,15 @@ final class PostCaptureRouter {
 
     // MARK: - Clipboard
 
-    private func copyToClipboard(image: CGImage, fileURL: URL?) {
+    private func copyToClipboard(image: CGImage, scale: CGFloat, fileURL: URL?) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        let nsImage = NSImage(
-            cgImage: image, size: NSSize(width: image.width, height: image.height))
+        // Point size (pixels ÷ scale), so pasted images appear at natural
+        // size instead of doubled on Retina.
+        let pointSize = NSSize(
+            width: CGFloat(image.width) / max(1, scale),
+            height: CGFloat(image.height) / max(1, scale))
+        let nsImage = NSImage(cgImage: image, size: pointSize)
         var objects: [NSPasteboardWriting] = [nsImage]
         if let fileURL {
             objects.append(fileURL as NSURL)

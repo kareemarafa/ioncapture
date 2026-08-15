@@ -2,8 +2,9 @@ import AppKit
 import IonCaptureCore
 
 /// Dimmed layer with crosshair guides, drag rectangle and W×H readout.
-/// Drawing and event handling ported from better-shot's SelectionView (BSD-3,
-/// see THIRD_PARTY_LICENSES.md).
+/// With a frozen screen image it also shows the selection undimmed and a
+/// pixel loupe next to the cursor. Drawing and event handling ported from
+/// better-shot's SelectionView (BSD-3, see THIRD_PARTY_LICENSES.md).
 final class AreaSelectionView: NSView {
 
     private var dragStart: NSPoint?
@@ -13,17 +14,24 @@ final class AreaSelectionView: NSView {
 
     private let screen: NSScreen
     private let crosshairCursor: NSCursor
+    private let frozenImage: NSImage?
+    /// All-In-One: the previous selection, confirmable with Enter.
+    private let initialRect: CGRect?
     private let onSelect: (CGRect, NSScreen) -> Void
     private let onCancel: () -> Void
 
     init(
         screen: NSScreen,
         cursor: NSCursor,
+        frozenImage: NSImage? = nil,
+        initialRect: CGRect? = nil,
         onSelect: @escaping (CGRect, NSScreen) -> Void,
         onCancel: @escaping () -> Void
     ) {
         self.screen = screen
         self.crosshairCursor = cursor
+        self.frozenImage = frozenImage
+        self.initialRect = initialRect
         self.onSelect = onSelect
         self.onCancel = onCancel
         super.init(frame: CGRect(origin: .zero, size: screen.frame.size))
@@ -69,13 +77,20 @@ final class AreaSelectionView: NSView {
     // MARK: - Drawing
 
     override func draw(_ dirtyRect: NSRect) {
+        if let frozenImage {
+            frozenImage.draw(in: bounds)
+        }
         NSColor.black.withAlphaComponent(0.3).setFill()
         bounds.fill()
 
+        if let initialRect, dragStart == nil {
+            drawInitialSelection(initialRect)
+        }
         if let start = dragStart, let current = dragCurrent {
             drawSelection(start: start, current: current)
         } else if let mouse = mouseLocation {
             drawGuides(at: mouse)
+            drawLoupe(at: mouse)
         }
     }
 
@@ -94,8 +109,7 @@ final class AreaSelectionView: NSView {
         let selection = SelectionGeometry.normalizedRect(from: start, to: current)
         guard selection.width > 2, selection.height > 2 else { return }
 
-        NSColor.clear.setFill()
-        selection.fill(using: .copy)
+        punchThrough(selection)
 
         NSColor.white.setStroke()
         let border = NSBezierPath(rect: selection)
@@ -103,6 +117,90 @@ final class AreaSelectionView: NSView {
         border.stroke()
 
         drawDimensionLabel(for: selection)
+        if let current = dragCurrent {
+            drawLoupe(at: current)
+        }
+    }
+
+    /// Reveals the selection at full brightness: frozen mode redraws the
+    /// screenshot clipped to the rect; live mode clears to the real screen.
+    private func punchThrough(_ selection: CGRect) {
+        if let frozenImage {
+            NSGraphicsContext.current?.saveGraphicsState()
+            NSBezierPath(rect: selection).addClip()
+            frozenImage.draw(in: bounds)
+            NSGraphicsContext.current?.restoreGraphicsState()
+        } else {
+            NSColor.clear.setFill()
+            selection.fill(using: .copy)
+        }
+    }
+
+    private func drawInitialSelection(_ rect: CGRect) {
+        punchThrough(rect)
+        NSColor.controlAccentColor.setStroke()
+        let border = NSBezierPath(rect: rect)
+        border.lineWidth = 1.5
+        border.setLineDash([6, 4], count: 2, phase: 0)
+        border.stroke()
+
+        let hint = "↩ to capture the previous area" as NSString
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 11, weight: .medium),
+            .foregroundColor: NSColor.white,
+        ]
+        let size = hint.size(withAttributes: attributes)
+        let hintRect = CGRect(
+            x: rect.midX - size.width / 2 - 8,
+            y: rect.minY - size.height - 10,
+            width: size.width + 16,
+            height: size.height + 6)
+        NSColor.black.withAlphaComponent(0.7).setFill()
+        NSBezierPath(roundedRect: hintRect, xRadius: 5, yRadius: 5).fill()
+        hint.draw(
+            at: NSPoint(x: hintRect.minX + 8, y: hintRect.minY + 3),
+            withAttributes: attributes)
+    }
+
+    // MARK: - Loupe (needs frozen pixels)
+
+    private func drawLoupe(at point: NSPoint) {
+        guard let frozenImage else { return }
+
+        let diameter: CGFloat = 110
+        let zoom: CGFloat = 6
+        var origin = NSPoint(x: point.x + 24, y: point.y + 24)
+        if origin.x + diameter > bounds.maxX { origin.x = point.x - 24 - diameter }
+        if origin.y + diameter > bounds.maxY { origin.y = point.y - 24 - diameter }
+        let loupeRect = CGRect(
+            x: origin.x, y: origin.y, width: diameter, height: diameter)
+
+        NSGraphicsContext.current?.saveGraphicsState()
+        let circle = NSBezierPath(ovalIn: loupeRect)
+        circle.addClip()
+        NSGraphicsContext.current?.cgContext.interpolationQuality = .none
+        let sourceSide = diameter / zoom
+        frozenImage.draw(
+            in: loupeRect,
+            from: CGRect(
+                x: point.x - sourceSide / 2, y: point.y - sourceSide / 2,
+                width: sourceSide, height: sourceSide),
+            operation: .copy,
+            fraction: 1)
+        NSGraphicsContext.current?.restoreGraphicsState()
+
+        // Center crosshair + rim.
+        NSColor.white.withAlphaComponent(0.8).setStroke()
+        let cross = NSBezierPath()
+        cross.lineWidth = 1
+        cross.move(to: NSPoint(x: loupeRect.midX, y: loupeRect.minY + 8))
+        cross.line(to: NSPoint(x: loupeRect.midX, y: loupeRect.maxY - 8))
+        cross.move(to: NSPoint(x: loupeRect.minX + 8, y: loupeRect.midY))
+        cross.line(to: NSPoint(x: loupeRect.maxX - 8, y: loupeRect.midY))
+        cross.stroke()
+        let rim = NSBezierPath(ovalIn: loupeRect)
+        rim.lineWidth = 2
+        rim.stroke()
     }
 
     private func drawDimensionLabel(for selection: CGRect) {
@@ -167,8 +265,18 @@ final class AreaSelectionView: NSView {
 
     override func keyDown(with event: NSEvent) {
         let escapeKeyCode: UInt16 = 53
-        if event.keyCode == escapeKeyCode {
+        let returnKeyCode: UInt16 = 36
+        let keypadEnterKeyCode: UInt16 = 76
+        switch event.keyCode {
+        case escapeKeyCode:
             onCancel()
+        case returnKeyCode, keypadEnterKeyCode:
+            if let initialRect {
+                onSelect(
+                    SelectionGeometry.clamped(initialRect, to: bounds), screen)
+            }
+        default:
+            super.keyDown(with: event)
         }
     }
 }

@@ -39,6 +39,33 @@ final class ImagePadderTests: XCTestCase {
         XCTAssertLessThan(center.r, 40)
     }
 
+    // MARK: - composited (window capture framing)
+
+    func testCompositedClearBackgroundKeepsAlpha() throws {
+        let image = try makeImage(width: 10, height: 10)
+        let result = ImagePadder.composited(
+            image, scale: 1, padding: 20, background: .clear, shadow: false)
+        XCTAssertEqual(result.width, 50)
+        let pixels = try XCTUnwrap(rgba(of: result))
+        XCTAssertEqual(pixels[3], 0, "corner must stay transparent")
+    }
+
+    func testCompositedBlackBackground() throws {
+        let image = try makeImage(width: 10, height: 10)
+        let result = ImagePadder.composited(
+            image, scale: 1, padding: 20, background: .black, shadow: false)
+        let pixels = try XCTUnwrap(rgba(of: result))
+        XCTAssertEqual(pixels[0], 0)
+        XCTAssertEqual(pixels[3], 255, "corner must be opaque")
+    }
+
+    func testCompositedZeroPaddingWithoutShadowReturnsOriginal() throws {
+        let image = try makeImage(width: 10, height: 10)
+        let result = ImagePadder.composited(
+            image, scale: 2, padding: 0, background: .clear, shadow: false)
+        XCTAssertTrue(result === image)
+    }
+
     private func makeImage(width: Int, height: Int) throws -> CGImage {
         let context = try XCTUnwrap(CGContext(
             data: nil, width: width, height: height,

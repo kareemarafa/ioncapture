@@ -17,6 +17,7 @@ final class CaptureCoordinator {
     /// Reports timed-capture countdown state (seconds left, nil = done).
     var onCountdownTick: ((Int?) -> Void)?
 
+    private let countdownOverlay = CountdownOverlay()
     private var isCapturing = false
 
     init(
@@ -39,13 +40,25 @@ final class CaptureCoordinator {
 
     func captureArea() {
         run { [self] in
-            guard let selection = await overlay.selectArea() else { return }
+            let frozen = await frozenScreens()
+            guard let selection = await overlay.selectArea(frozen: frozen) else {
+                return
+            }
             historyStore.recordAreaSelection(
                 LastAreaSelection(rect: selection.globalRect, displayID: selection.displayID))
-            let captured = try await engine.captureArea(
-                globalRect: selection.globalRect,
-                displayID: selection.displayID,
-                scale: selection.scale)
+            await runTimerIfConfigured()
+            let captured: CapturedImage
+            if let frozenImage = frozen[selection.displayID],
+               settingsProvider().timerSeconds == 0 {
+                // Frozen mode captures what the user saw, not the live screen.
+                captured = croppedFromFrozen(
+                    frozenImage, selection: selection)
+            } else {
+                captured = try await engine.captureArea(
+                    globalRect: selection.globalRect,
+                    displayID: selection.displayID,
+                    scale: selection.scale)
+            }
             router.handle(captured)
         }
     }
@@ -53,14 +66,16 @@ final class CaptureCoordinator {
     func captureWindow() {
         run { [self] in
             guard let selection = await overlay.selectWindow() else { return }
+            await runTimerIfConfigured()
             let captured = try await engine.captureWindow(
                 windowID: selection.windowID, scale: selection.scale)
-            router.handle(captured)
+            router.handle(framedWindowCapture(captured))
         }
     }
 
     func captureFullscreen() {
         run { [self] in
+            await runTimerIfConfigured()
             let settings = settingsProvider()
             let screens = settings.captureAllDisplays
                 ? NSScreen.screens
@@ -73,6 +88,117 @@ final class CaptureCoordinator {
                 router.handle(captured)
             }
         }
+    }
+
+    /// One hotkey for everything: area selection with an in-overlay switch to
+    /// window / fullscreen, and Enter to repeat the previous area.
+    func captureAllInOne() {
+        run { [self] in
+            let frozen = await frozenScreens()
+            let result = await overlay.selectAllInOne(
+                previous: historyStore.lastAreaSelection, frozen: frozen)
+            switch result {
+            case nil:
+                return
+            case .area(let selection):
+                historyStore.recordAreaSelection(LastAreaSelection(
+                    rect: selection.globalRect, displayID: selection.displayID))
+                await runTimerIfConfigured()
+                let captured: CapturedImage
+                if let frozenImage = frozen[selection.displayID],
+                   settingsProvider().timerSeconds == 0 {
+                    captured = croppedFromFrozen(frozenImage, selection: selection)
+                } else {
+                    captured = try await engine.captureArea(
+                        globalRect: selection.globalRect,
+                        displayID: selection.displayID,
+                        scale: selection.scale)
+                }
+                router.handle(captured)
+            case .window(let selection):
+                await runTimerIfConfigured()
+                let captured = try await engine.captureWindow(
+                    windowID: selection.windowID, scale: selection.scale)
+                router.handle(framedWindowCapture(captured))
+            case .fullscreen(let displayID, let scale):
+                await runTimerIfConfigured()
+                let captured = try await engine.captureDisplay(
+                    displayID: displayID,
+                    scale: scale,
+                    showsCursor: settingsProvider().showCursorInFullscreen)
+                router.handle(captured)
+            }
+        }
+    }
+
+    // MARK: - Capture helpers
+
+    /// Frozen per-display images for the selection overlay (empty when the
+    /// freeze preference is off).
+    private func frozenScreens() async -> [CGDirectDisplayID: CGImage] {
+        guard settingsProvider().freezeScreenDuringSelection else { return [:] }
+        var map: [CGDirectDisplayID: CGImage] = [:]
+        for screen in NSScreen.screens {
+            if let shot = try? await engine.captureDisplay(
+                displayID: screen.displayID,
+                scale: screen.backingScaleFactor,
+                showsCursor: false) {
+                map[screen.displayID] = shot.image
+            }
+        }
+        return map
+    }
+
+    /// Crops the selection out of the already-captured frozen display image.
+    private func croppedFromFrozen(
+        _ frozenImage: CGImage, selection: AreaSelection
+    ) -> CapturedImage {
+        let scale = selection.scale
+        guard let screen = NSScreen.screens.first(
+            where: { $0.displayID == selection.displayID }) else {
+            return CapturedImage(image: frozenImage, scale: scale)
+        }
+        let displayTopLeft = SelectionOverlayController.globalTopLeftRect(
+            localRect: CGRect(origin: .zero, size: screen.frame.size), on: screen)
+        let local = selection.globalRect.offsetBy(
+            dx: -displayTopLeft.minX, dy: -displayTopLeft.minY)
+        let aligned = SelectionGeometry.pixelAligned(local, scale: scale)
+        let pixelRect = CGRect(
+            x: aligned.minX * scale, y: aligned.minY * scale,
+            width: aligned.width * scale, height: aligned.height * scale)
+        let cropped = frozenImage.cropping(to: pixelRect.integral) ?? frozenImage
+        return CapturedImage(image: cropped, scale: scale)
+    }
+
+    /// Applies the window-capture frame: shadow, padding, background.
+    private func framedWindowCapture(_ captured: CapturedImage) -> CapturedImage {
+        let settings = settingsProvider()
+        var background = settings.windowCaptureBackground
+        if case .jpeg = settings.format, background == .clear {
+            background = .white  // JPEG has no alpha channel
+        }
+        // A shadow needs room to render; guarantee margin when it's on.
+        let padding = settings.windowCaptureShadow
+            ? max(CGFloat(settings.windowCapturePadding), 24)
+            : CGFloat(settings.windowCapturePadding)
+        let framed = ImagePadder.composited(
+            captured.image, scale: captured.scale, padding: padding,
+            background: background, shadow: settings.windowCaptureShadow)
+        return CapturedImage(image: framed, scale: captured.scale)
+    }
+
+    /// Self-timer from Preferences, applied to every capture mode.
+    private func runTimerIfConfigured() async {
+        let seconds = Int(settingsProvider().timerSeconds)
+        guard seconds > 0 else { return }
+        let screen = screenUnderMouse()
+        for remaining in stride(from: seconds, to: 0, by: -1) {
+            onCountdownTick?(remaining)
+            countdownOverlay.show(remaining, on: screen)
+            try? await Task.sleep(for: .seconds(1))
+        }
+        countdownOverlay.hide()
+        onCountdownTick?(nil)
     }
 
     func capturePreviousArea() {
@@ -131,10 +257,13 @@ final class CaptureCoordinator {
 
     func captureFullscreenAfterDelay(seconds: Int) {
         run { [self] in
+            let countdownScreen = screenUnderMouse()
             for remaining in stride(from: seconds, to: 0, by: -1) {
                 onCountdownTick?(remaining)
+                countdownOverlay.show(remaining, on: countdownScreen)
                 try await Task.sleep(for: .seconds(1))
             }
+            countdownOverlay.hide()
             onCountdownTick?(nil)
             let settings = settingsProvider()
             let screen = screenUnderMouse()
@@ -156,6 +285,7 @@ final class CaptureCoordinator {
         Task { @MainActor in
             defer {
                 isCapturing = false
+                countdownOverlay.hide()
                 onCountdownTick?(nil)
             }
             guard await permissionGuard.ensurePermission() else { return }

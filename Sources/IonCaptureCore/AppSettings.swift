@@ -19,6 +19,13 @@ public struct AppSettings: Equatable, Codable, Sendable {
     public var downscaleRetina: Bool
     /// White space + drop shadow around every capture (CleanShot-style frame).
     public var padCaptures: Bool
+    /// Freeze the screen while selecting an area (also enables the loupe).
+    public var freezeScreenDuringSelection: Bool
+    public var windowCaptureShadow: Bool
+    public var windowCapturePadding: Double
+    public var windowCaptureBackground: PadBackground
+    /// Self-timer applied to every capture mode (0 = off).
+    public var timerSeconds: Double
 
     public static let `default` = AppSettings(
         saveDirectoryPath: "~/Desktop",
@@ -34,7 +41,12 @@ public struct AppSettings: Equatable, Codable, Sendable {
         captureAllDisplays: false,
         showCursorInFullscreen: false,
         downscaleRetina: false,
-        padCaptures: false)
+        padCaptures: false,
+        freezeScreenDuringSelection: true,
+        windowCaptureShadow: true,
+        windowCapturePadding: 0,
+        windowCaptureBackground: .clear,
+        timerSeconds: 0)
 
     /// Returns a copy with the changes applied by `configure`; `self` is untouched.
     public func with(_ configure: (inout AppSettings) -> Void) -> AppSettings {
@@ -82,6 +94,20 @@ public struct AppSettings: Equatable, Codable, Sendable {
             ?? defaults.downscaleRetina
         padCaptures = (try? container.decode(Bool.self, forKey: .padCaptures))
             ?? defaults.padCaptures
+        freezeScreenDuringSelection = (try? container.decode(
+            Bool.self, forKey: .freezeScreenDuringSelection))
+            ?? defaults.freezeScreenDuringSelection
+        windowCaptureShadow = (try? container.decode(
+            Bool.self, forKey: .windowCaptureShadow))
+            ?? defaults.windowCaptureShadow
+        windowCapturePadding = (try? container.decode(
+            Double.self, forKey: .windowCapturePadding))
+            ?? defaults.windowCapturePadding
+        windowCaptureBackground = (try? container.decode(
+            PadBackground.self, forKey: .windowCaptureBackground))
+            ?? defaults.windowCaptureBackground
+        timerSeconds = (try? container.decode(Double.self, forKey: .timerSeconds))
+            ?? defaults.timerSeconds
     }
 
     public init(
@@ -98,7 +124,12 @@ public struct AppSettings: Equatable, Codable, Sendable {
         captureAllDisplays: Bool,
         showCursorInFullscreen: Bool,
         downscaleRetina: Bool,
-        padCaptures: Bool
+        padCaptures: Bool,
+        freezeScreenDuringSelection: Bool = true,
+        windowCaptureShadow: Bool = true,
+        windowCapturePadding: Double = 0,
+        windowCaptureBackground: PadBackground = .clear,
+        timerSeconds: Double = 0
     ) {
         self.saveDirectoryPath = saveDirectoryPath
         self.format = format
@@ -114,6 +145,11 @@ public struct AppSettings: Equatable, Codable, Sendable {
         self.showCursorInFullscreen = showCursorInFullscreen
         self.downscaleRetina = downscaleRetina
         self.padCaptures = padCaptures
+        self.freezeScreenDuringSelection = freezeScreenDuringSelection
+        self.windowCaptureShadow = windowCaptureShadow
+        self.windowCapturePadding = windowCapturePadding
+        self.windowCaptureBackground = windowCaptureBackground
+        self.timerSeconds = timerSeconds
     }
 }
 

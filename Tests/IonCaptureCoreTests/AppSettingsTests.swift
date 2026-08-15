@@ -18,6 +18,22 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertFalse(settings.showCursorInFullscreen)
         XCTAssertFalse(settings.downscaleRetina)
         XCTAssertFalse(settings.padCaptures)
+        XCTAssertTrue(settings.freezeScreenDuringSelection)
+        XCTAssertTrue(settings.windowCaptureShadow)
+        XCTAssertEqual(settings.windowCapturePadding, 0)
+        XCTAssertEqual(settings.windowCaptureBackground, .clear)
+        XCTAssertEqual(settings.timerSeconds, 0)
+    }
+
+    func testWindowBackgroundCodableRoundTrip() throws {
+        let settings = AppSettings.default.with {
+            $0.windowCaptureBackground = .black
+            $0.windowCapturePadding = 30
+            $0.timerSeconds = 5
+        }
+        let data = try JSONEncoder().encode(settings)
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: data)
+        XCTAssertEqual(decoded, settings)
     }
 
     func testWithReturnsModifiedCopyWithoutTouchingOriginal() {

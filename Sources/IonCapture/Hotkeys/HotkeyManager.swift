@@ -12,6 +12,8 @@ extension KeyboardShortcuts.Name {
         "capturePreviousArea", default: .init(.r, modifiers: [.control, .shift]))
     static let captureText = Self(
         "captureText", default: .init(.o, modifiers: [.control, .shift]))
+    static let allInOne = Self(
+        "allInOne", default: .init(.c, modifiers: [.control, .shift]))
 }
 
 /// Binds global hotkeys (Carbon-backed via the KeyboardShortcuts package)
@@ -38,6 +40,9 @@ final class HotkeyManager {
         }
         KeyboardShortcuts.onKeyUp(for: .captureText) { [weak coordinator] in
             coordinator?.captureText()
+        }
+        KeyboardShortcuts.onKeyUp(for: .allInOne) { [weak coordinator] in
+            coordinator?.captureAllInOne()
         }
     }
 }

@@ -43,6 +43,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.removeAllItems()
 
         menu.addItem(makeCaptureItem(
+            "All-In-One Capture", #selector(allInOne), shortcut: .allInOne))
+        menu.addItem(makeCaptureItem(
             "Capture Area", #selector(captureArea), shortcut: .captureArea))
         menu.addItem(makeCaptureItem(
             "Capture Window", #selector(captureWindow), shortcut: .captureWindow))
@@ -136,6 +138,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     @objc private func showPreferences() { openPreferences() }
 
     @objc private func captureText() { coordinator.captureText() }
+    @objc private func allInOne() { coordinator.captureAllInOne() }
 
     @objc private func annotateLast() {
         guard let url = historyStore.prunedHistory().entries.first else { return }

@@ -59,6 +59,15 @@ private struct GeneralSettingsTab: View {
                 Toggle("Show notification", isOn: binding(\.showNotification))
             }
 
+            Section("Self-Timer") {
+                Picker("Delay before capturing", selection: timerBinding) {
+                    Text("Off").tag(0.0)
+                    Text("3 seconds").tag(3.0)
+                    Text("5 seconds").tag(5.0)
+                    Text("10 seconds").tag(10.0)
+                }
+            }
+
             if model.isLaunchAtLoginAvailable {
                 Section {
                     Toggle("Launch at login", isOn: launchAtLoginBinding)
@@ -103,6 +112,12 @@ private struct GeneralSettingsTab: View {
             set: { model.setLaunchAtLogin($0) })
     }
 
+    private var timerBinding: Binding<Double> {
+        Binding(
+            get: { model.settings.timerSeconds },
+            set: { newValue in model.update { $0.timerSeconds = newValue } })
+    }
+
     private func binding(_ keyPath: WritableKeyPath<AppSettings, Bool>) -> Binding<Bool> {
         Binding(
             get: { model.settings[keyPath: keyPath] },
@@ -133,6 +148,7 @@ private struct ShortcutsSettingsTab: View {
                 KeyboardShortcuts.Recorder(
                     "Capture Previous Area", name: .capturePreviousArea)
                 KeyboardShortcuts.Recorder("Copy Text (OCR)", name: .captureText)
+                KeyboardShortcuts.Recorder("All-In-One Capture", name: .allInOne)
             }
         }
         .formStyle(.grouped)
@@ -167,6 +183,11 @@ private struct AdvancedSettingsTab: View {
             }
 
             Section("Capture") {
+                Toggle("Freeze screen while selecting an area",
+                       isOn: binding(\.freezeScreenDuringSelection))
+                Text("Also shows a magnifier loupe for pixel-precise selection.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Toggle("Fullscreen captures every display",
                        isOn: binding(\.captureAllDisplays))
                 Toggle("Show mouse cursor in fullscreen captures",
@@ -182,6 +203,24 @@ private struct AdvancedSettingsTab: View {
                         .foregroundStyle(.secondary)
                 }
             }
+
+            Section("Window Capture") {
+                Toggle("Add drop shadow", isOn: binding(\.windowCaptureShadow))
+                Picker("Extra padding", selection: windowPaddingBinding) {
+                    Text("None").tag(0.0)
+                    Text("15").tag(15.0)
+                    Text("30").tag(30.0)
+                    Text("60").tag(60.0)
+                }
+                Picker("Background", selection: windowBackgroundBinding) {
+                    Text("Transparent").tag(PadBackground.clear)
+                    Text("White").tag(PadBackground.white)
+                    Text("Black").tag(PadBackground.black)
+                }
+                Text("Transparent needs PNG format; JPEG falls back to white.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
     }
@@ -190,6 +229,20 @@ private struct AdvancedSettingsTab: View {
         Binding(
             get: { model.settings.overlayDismissSeconds },
             set: { newValue in model.update { $0.overlayDismissSeconds = newValue } })
+    }
+
+    private var windowPaddingBinding: Binding<Double> {
+        Binding(
+            get: { model.settings.windowCapturePadding },
+            set: { newValue in model.update { $0.windowCapturePadding = newValue } })
+    }
+
+    private var windowBackgroundBinding: Binding<PadBackground> {
+        Binding(
+            get: { model.settings.windowCaptureBackground },
+            set: { newValue in
+                model.update { $0.windowCaptureBackground = newValue }
+            })
     }
 
     private func binding(_ keyPath: WritableKeyPath<AppSettings, Bool>) -> Binding<Bool> {

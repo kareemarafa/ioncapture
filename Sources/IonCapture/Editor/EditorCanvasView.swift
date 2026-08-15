@@ -356,16 +356,17 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
             transient = resized(original, handle: handle, to: point)
         case .crop:
             let bounds = CGRect(origin: .zero, size: viewModel.imagePointSize)
-            var rect: CGRect
             if let aspect = viewModel.cropAspect {
-                rect = AnnotationGeometry.aspectConstrainedRect(
-                    from: dragAnchor, to: point, aspect: aspect)
+                // Bounds-aware so the locked ratio survives near edges;
+                // snapping is skipped because it would also break the ratio.
+                draftCrop = AnnotationGeometry.aspectFittedRect(
+                    from: dragAnchor, to: point, aspect: aspect, bounds: bounds)
             } else {
-                rect = SelectionGeometry.normalizedRect(from: dragAnchor, to: point)
+                let rect = AnnotationGeometry.snappedToEdges(
+                    SelectionGeometry.normalizedRect(from: dragAnchor, to: point),
+                    in: bounds, threshold: 8 / fitScale)
+                draftCrop = SelectionGeometry.clamped(rect, to: bounds)
             }
-            rect = AnnotationGeometry.snappedToEdges(
-                rect, in: bounds, threshold: 8 / fitScale)
-            draftCrop = SelectionGeometry.clamped(rect, to: bounds)
         case .none:
             return
         }

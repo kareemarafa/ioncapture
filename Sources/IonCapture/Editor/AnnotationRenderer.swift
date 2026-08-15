@@ -63,6 +63,9 @@ enum AnnotationRenderer {
     }
 
     /// Spotlight pre-pass: dim the whole image except the marked areas.
+    /// Built in a transparency layer with `.clear` punches rather than an
+    /// even-odd fill, whose parity re-darkens overlapping spotlights
+    /// (review finding).
     private static func drawSpotlights(
         _ annotations: [Annotation],
         in context: CGContext,
@@ -71,12 +74,14 @@ enum AnnotationRenderer {
         let spotlights = annotations.filter { $0.kind == .spotlight }
         guard !spotlights.isEmpty else { return }
         context.saveGState()
+        context.beginTransparencyLayer(auxiliaryInfo: nil)
         context.setFillColor(CGColor(gray: 0, alpha: 0.55))
-        context.addRect(CGRect(origin: .zero, size: imagePointSize))
+        context.fill(CGRect(origin: .zero, size: imagePointSize))
+        context.setBlendMode(.clear)
         for spotlight in spotlights {
-            context.addRect(spotlight.rect)
+            context.fill(spotlight.rect)
         }
-        context.fillPath(using: .evenOdd)
+        context.endTransparencyLayer()
         context.restoreGState()
     }
 

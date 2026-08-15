@@ -104,6 +104,33 @@ final class EditorP1Tests: XCTestCase {
         XCTAssertEqual(rect.maxY, 110)
     }
 
+    // Review finding: clamping an aspect-locked crop to the canvas used to
+    // silently break the locked ratio; it must shrink instead.
+    func testAspectFittedRectPreservesRatioNearEdges() {
+        let bounds = CGRect(x: 0, y: 0, width: 500, height: 300)
+        // Anchor near the right edge, dragging right/down with 2:1 locked:
+        // only 100pt of width remains, so the rect must shrink to 100x50.
+        let rect = AnnotationGeometry.aspectFittedRect(
+            from: CGPoint(x: 400, y: 50), to: CGPoint(x: 700, y: 260),
+            aspect: 2, bounds: bounds)
+        XCTAssertEqual(rect.width / rect.height, 2, accuracy: 0.001)
+        XCTAssertTrue(bounds.contains(rect))
+        XCTAssertEqual(rect.minX, 400)
+        XCTAssertEqual(rect.maxX, 500)
+    }
+
+    func testAspectFittedRectBackwardDragNearTopEdge() {
+        let bounds = CGRect(x: 0, y: 0, width: 500, height: 300)
+        // Dragging up-left from near the top: only 40pt of height above.
+        let rect = AnnotationGeometry.aspectFittedRect(
+            from: CGPoint(x: 300, y: 40), to: CGPoint(x: 0, y: -100),
+            aspect: 1, bounds: bounds)
+        XCTAssertEqual(rect.width / rect.height, 1, accuracy: 0.001)
+        XCTAssertTrue(bounds.contains(rect))
+        XCTAssertEqual(rect.maxY, 40)
+        XCTAssertEqual(rect.height, 40)
+    }
+
     func testEdgeSnappingSnapsNearEdgesOnly() {
         let bounds = CGRect(x: 0, y: 0, width: 500, height: 300)
         let near = CGRect(x: 5, y: 6, width: 490, height: 200)

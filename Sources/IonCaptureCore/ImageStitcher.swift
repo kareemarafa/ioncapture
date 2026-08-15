@@ -62,6 +62,9 @@ public enum ImageStitcher {
     ) -> Int? {
         guard previous.count == next.count, !previous.isEmpty else { return nil }
         let height = previous.count
+        // Frames not meaningfully taller than the minimum overlap can't be
+        // stitched (and would make the search range invalid).
+        guard height > minimumOverlapRows + 1 else { return nil }
         guard previous != next else { return nil }
 
         var bestOffset: Int?

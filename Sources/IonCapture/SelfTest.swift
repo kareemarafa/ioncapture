@@ -246,7 +246,12 @@ enum SelfTest {
             let state = EditorState()
                 .adding(Annotation(
                     kind: .spotlight, start: CGPoint(x: 40, y: 40),
-                    end: CGPoint(x: 720, y: 420), style: style))
+                    end: CGPoint(x: 500, y: 420), style: style))
+                // Overlaps the first: the intersection must stay revealed
+                // (spotlight overlap regression, review finding).
+                .adding(Annotation(
+                    kind: .spotlight, start: CGPoint(x: 400, y: 200),
+                    end: CGPoint(x: 720, y: 430), style: style))
                 .adding(Annotation(
                     kind: .arrow, start: CGPoint(x: 80, y: 80),
                     end: CGPoint(x: 240, y: 200), style: style))

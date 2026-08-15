@@ -41,6 +41,17 @@ final class ImageStitcherTests: XCTestCase {
             70)
     }
 
+    // Review finding: frames not taller than the minimum overlap used to
+    // trap with an invalid range instead of returning nil.
+    func testTinyFramesReturnNilInsteadOfCrashing() {
+        let short = [UInt64](repeating: 1, count: 15)
+        let other = [UInt64](repeating: 2, count: 15)
+        XCTAssertNil(ImageStitcher.scrollOffset(previous: short, next: other))
+        let boundary = Array(UInt64(0)..<21)
+        XCTAssertNil(ImageStitcher.scrollOffset(
+            previous: boundary, next: boundary.map { $0 &+ 1 }))
+    }
+
     func testIdenticalFramesReturnNilOffset() throws {
         let document = try makeDocument(width: 60, height: 400)
         let frame = try viewport(of: document, fromRow: 50, height: 120)

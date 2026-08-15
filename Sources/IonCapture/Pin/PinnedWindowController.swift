@@ -46,6 +46,7 @@ final class PinnedWindowController: NSObject, NSWindowDelegate {
             styleMask: [.borderless, .fullSizeContentView],
             backing: .buffered,
             defer: false)
+        window.onCloseRequest = { [weak self] in self?.close() }
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = true
@@ -90,13 +91,18 @@ final class PinnedWindowController: NSObject, NSWindowDelegate {
 }
 
 /// Borderless window that can still become key so Esc/⌘W reach it.
+/// Dismissal always routes through the controller's close() so the
+/// registry entry and window are actually released (a bare orderOut would
+/// leak them — review finding).
 private final class PinnedWindow: NSWindow {
+    var onCloseRequest: (() -> Void)?
+
     override var canBecomeKey: Bool { true }
 
     override func keyDown(with event: NSEvent) {
         let escapeKeyCode: UInt16 = 53
         if event.keyCode == escapeKeyCode {
-            orderOut(nil)
+            onCloseRequest?()
             return
         }
         super.keyDown(with: event)
@@ -105,7 +111,7 @@ private final class PinnedWindow: NSWindow {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if event.modifierFlags.contains(.command),
            event.charactersIgnoringModifiers?.lowercased() == "w" {
-            orderOut(nil)
+            onCloseRequest?()
             return true
         }
         return super.performKeyEquivalent(with: event)

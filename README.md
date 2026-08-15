@@ -11,12 +11,23 @@ no network code, and no post-capture editor.
 - **Capture Window** — hover to highlight, click to capture. `⌃⇧W`
 - **Capture Fullscreen** — display under the cursor, or every display. `⌃⇧F`
 - **Capture Previous Area** — instantly repeats the last selection. `⌃⇧R`
-- **Timed capture** — fullscreen after 3 or 10 seconds (menu bar).
+- **All-In-One** — one hotkey, switch Area/Window/Fullscreen in-overlay,
+  Enter repeats the previous area. `⌃⇧C`
+- **Scrolling Capture** — auto-scrolls and stitches long content into one
+  tall image (needs Accessibility access). `⌃⇧L`
+- **Copy Text (OCR)** — on-device text recognition straight to the
+  clipboard, auto language detection. `⌃⇧O`
+- **Pinned screenshots** — keep any capture floating above all windows.
+- **Frozen selection with magnifier loupe**, self-timer with on-screen
+  countdown for every mode, window captures with shadow/padding/background.
 - **Quick Access Overlay** — CleanShot-style floating thumbnail after capture:
   drag it into any app (Finder-style file drag), or Copy / Save / Reveal / Close.
 - **Annotation editor** — click the thumbnail (or its pencil button, or
-  menu → Annotate Last Capture): Select, Arrow, Line, Rectangle, Ellipse, Pen,
-  Highlighter, Text, numbered Counters, Pixelate, and Crop, with an 8-color
+  menu → Annotate Last Capture): Select, Arrow (straight/curved), Line,
+  Rectangle, Filled Rectangle, Ellipse, smoothed Pen, Highlighter, Text
+  (plain/boxed/outlined), numbered Counters, Pixelate (randomized), Blur,
+  Spotlight, and aspect-lockable Crop, plus a Background frame tool
+  (color/gradient fills, padding, shadow, aspect presets) — with an 8-color
   palette, three stroke weights, move/resize handles, undo/redo (⌘Z/⇧⌘Z),
   Copy (⌘C), Save (⌘S) and Save As….
 - **Recent captures** in the menu bar; **Preferences** for save location,

@@ -132,6 +132,7 @@ private struct ShortcutsSettingsTab: View {
                 KeyboardShortcuts.Recorder("Capture Fullscreen", name: .captureFullscreen)
                 KeyboardShortcuts.Recorder(
                     "Capture Previous Area", name: .capturePreviousArea)
+                KeyboardShortcuts.Recorder("Copy Text (OCR)", name: .captureText)
             }
         }
         .formStyle(.grouped)

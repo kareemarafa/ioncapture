@@ -225,6 +225,7 @@ final class QuickAccessPanelController: NSObject {
         add("Show in Finder", #selector(menuShowInFinder))
         add("Delete", #selector(menuDelete))
         menu.addItem(.separator())
+        add("Pin to Screen", #selector(menuPin))
         add("Annotate", #selector(menuAnnotate))
         add("Close", #selector(menuClose))
 
@@ -276,6 +277,12 @@ final class QuickAccessPanelController: NSObject {
         } catch {
             presentError("Could not delete screenshot", error)
         }
+    }
+
+    @objc private func menuPin() {
+        guard let entry = menuEntry else { return }
+        PinnedWindowController.pin(fileURL: entry.url)
+        dismiss(entry.id)
     }
 
     @objc private func menuAnnotate() {

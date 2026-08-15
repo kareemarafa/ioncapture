@@ -52,6 +52,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(makeCaptureItem(
             "Capture Previous Area", #selector(capturePreviousArea),
             shortcut: .capturePreviousArea))
+        menu.addItem(makeCaptureItem(
+            "Copy Text (OCR)", #selector(captureText), shortcut: .captureText))
         menu.addItem(.separator())
 
         let timedMenu = NSMenu()
@@ -65,6 +67,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         let annotateItem = makeItem("Annotate Last Capture", #selector(annotateLast))
         annotateItem.isEnabled = !historyStore.history.entries.isEmpty
         menu.addItem(annotateItem)
+        let pinItem = makeItem("Pin Last Capture", #selector(pinLast))
+        pinItem.isEnabled = !historyStore.history.entries.isEmpty
+        menu.addItem(pinItem)
         menu.addItem(makeRecentCapturesItem())
         menu.addItem(.separator())
 
@@ -130,9 +135,16 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     @objc private func timed10() { coordinator.captureFullscreenAfterDelay(seconds: 10) }
     @objc private func showPreferences() { openPreferences() }
 
+    @objc private func captureText() { coordinator.captureText() }
+
     @objc private func annotateLast() {
         guard let url = historyStore.prunedHistory().entries.first else { return }
         EditorWindowController.open(fileURL: url)
+    }
+
+    @objc private func pinLast() {
+        guard let url = historyStore.prunedHistory().entries.first else { return }
+        PinnedWindowController.pin(fileURL: url)
     }
 
     @objc private func revealRecent(_ sender: NSMenuItem) {

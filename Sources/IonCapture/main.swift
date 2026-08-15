@@ -22,6 +22,11 @@ if CommandLine.arguments.contains("--selftest-clipboard") {
     RunLoop.main.run()
 }
 
+if CommandLine.arguments.contains("--selftest-ocr") {
+    Task { await SelfTest.runOCRProbe() }
+    RunLoop.main.run()
+}
+
 if CommandLine.arguments.contains("--selftest")
     || CommandLine.arguments.contains("--selftest-editor") {
     let editorPipeline = CommandLine.arguments.contains("--selftest-editor")

@@ -101,6 +101,53 @@ enum SelfTest {
         }
     }
 
+    /// Renders known text into a bitmap and verifies on-device OCR reads it.
+    static func runOCRProbe() async -> Never {
+        let width = 600
+        let height = 120
+        guard let context = CGContext(
+            data: nil, width: width, height: height,
+            bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else {
+            print("RESULT: FAIL — no context")
+            exit(1)
+        }
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        let previous = NSGraphicsContext.current
+        NSGraphicsContext.current = NSGraphicsContext(
+            cgContext: context, flipped: false)
+        NSAttributedString(
+            string: "IonCapture OCR 12345",
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 40, weight: .semibold),
+                .foregroundColor: NSColor.black,
+            ]).draw(at: CGPoint(x: 30, y: 40))
+        NSGraphicsContext.current = previous
+        guard let image = context.makeImage() else {
+            print("RESULT: FAIL — no image")
+            exit(1)
+        }
+
+        do {
+            let text = try await TextRecognizer.recognizeText(in: image)
+            print("ocr: \(text)")
+            // "IonCapture" is deliberately not asserted: capital-I and
+            // lowercase-l are pixel-identical in the system font.
+            guard text.contains("OCR 12345") else {
+                print("RESULT: FAIL — expected text not recognized")
+                exit(1)
+            }
+            print("RESULT: PASS")
+            exit(0)
+        } catch {
+            print("RESULT: FAIL — \(error)")
+            exit(1)
+        }
+    }
+
     /// Verifies the editor's flatten -> clipboard pipeline on a scratch
     /// pasteboard (never touches the user's real clipboard).
     static func runClipboardProbe() async -> Never {

@@ -1,5 +1,6 @@
 import AppKit
 import IonCaptureCore
+import UserNotifications
 
 /// Orchestrates every capture mode: permission check, overlay/selection,
 /// engine call, then hand-off to the post-capture router.
@@ -89,6 +90,43 @@ final class CaptureCoordinator {
                 scale: screen?.backingScaleFactor ?? 2)
             router.handle(captured)
         }
+    }
+
+    /// Select an area, OCR it on-device, put the text on the clipboard.
+    func captureText() {
+        run { [self] in
+            guard let selection = await overlay.selectArea() else { return }
+            let captured = try await engine.captureArea(
+                globalRect: selection.globalRect,
+                displayID: selection.displayID,
+                scale: selection.scale)
+            let text = try await TextRecognizer.recognizeText(in: captured.image)
+            guard !text.isEmpty else {
+                showInfo(
+                    "No text found",
+                    "The selected area didn't contain any recognizable text.")
+                return
+            }
+
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            pasteboard.setString(text, forType: .string)
+
+            if settingsProvider().playSound {
+                CaptureSoundPlayer.play()
+            }
+            postTextNotification(text)
+        }
+    }
+
+    private func postTextNotification(_ text: String) {
+        guard Bundle.main.bundleIdentifier != nil else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Text copied to clipboard"
+        content.body = String(text.prefix(120))
+        UNUserNotificationCenter.current().add(
+            UNNotificationRequest(
+                identifier: UUID().uuidString, content: content, trigger: nil))
     }
 
     func captureFullscreenAfterDelay(seconds: Int) {

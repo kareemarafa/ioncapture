@@ -10,6 +10,8 @@ extension KeyboardShortcuts.Name {
         "captureFullscreen", default: .init(.f, modifiers: [.control, .shift]))
     static let capturePreviousArea = Self(
         "capturePreviousArea", default: .init(.r, modifiers: [.control, .shift]))
+    static let captureText = Self(
+        "captureText", default: .init(.o, modifiers: [.control, .shift]))
 }
 
 /// Binds global hotkeys (Carbon-backed via the KeyboardShortcuts package)
@@ -33,6 +35,9 @@ final class HotkeyManager {
         }
         KeyboardShortcuts.onKeyUp(for: .capturePreviousArea) { [weak coordinator] in
             coordinator?.capturePreviousArea()
+        }
+        KeyboardShortcuts.onKeyUp(for: .captureText) { [weak coordinator] in
+            coordinator?.captureText()
         }
     }
 }

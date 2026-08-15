@@ -23,9 +23,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         super.init()
 
         if let button = statusItem.button {
-            button.image = NSImage(
-                systemSymbolName: "camera.viewfinder",
-                accessibilityDescription: "IonCapture")
+            button.image = Self.menuBarIcon()
         }
 
         let menu = NSMenu()
@@ -87,6 +85,20 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q")
         menu.addItem(quitItem)
+    }
+
+    /// The app icon's marquee glyph as a template image (adapts to menu bar
+    /// appearance); falls back to an SF Symbol when running unbundled.
+    private static func menuBarIcon() -> NSImage? {
+        if let path = Bundle.main.path(forResource: "MenuBarIcon", ofType: "tiff"),
+           let image = NSImage(contentsOfFile: path) {
+            image.isTemplate = true
+            image.size = NSSize(width: 18, height: 18)
+            return image
+        }
+        return NSImage(
+            systemSymbolName: "camera.viewfinder",
+            accessibilityDescription: "IonCapture")
     }
 
     // MARK: - Item builders

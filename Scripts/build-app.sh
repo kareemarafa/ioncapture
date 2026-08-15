@@ -28,6 +28,9 @@ cp Resources/Info.plist "${APP_DIR}/Contents/Info.plist"
 if [[ -f Resources/AppIcon.icns ]]; then
     cp Resources/AppIcon.icns "${APP_DIR}/Contents/Resources/AppIcon.icns"
 fi
+if [[ -f Resources/MenuBarIcon.tiff ]]; then
+    cp Resources/MenuBarIcon.tiff "${APP_DIR}/Contents/Resources/MenuBarIcon.tiff"
+fi
 
 # KeyboardShortcuts ships a resource bundle the binary looks up at runtime.
 KS_BUNDLE="${BIN_PATH}/KeyboardShortcuts_KeyboardShortcuts.bundle"

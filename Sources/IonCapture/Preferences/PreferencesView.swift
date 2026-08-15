@@ -149,6 +149,8 @@ private struct ShortcutsSettingsTab: View {
                     "Capture Previous Area", name: .capturePreviousArea)
                 KeyboardShortcuts.Recorder("Copy Text (OCR)", name: .captureText)
                 KeyboardShortcuts.Recorder("All-In-One Capture", name: .allInOne)
+                KeyboardShortcuts.Recorder(
+                    "Scrolling Capture", name: .captureScrolling)
             }
         }
         .formStyle(.grouped)

@@ -218,6 +218,19 @@ final class CaptureCoordinator {
         }
     }
 
+    /// Select an area over scrollable content; auto-scroll and stitch.
+    func captureScrolling() {
+        run { [self] in
+            guard ScrollingCapture.ensureAccessibilityPermission() else { return }
+            // Live (unfrozen) selection: we're about to scroll the content.
+            guard let selection = await overlay.selectArea() else { return }
+            guard let captured = try await ScrollingCapture.run(
+                selection: selection, engine: engine)
+            else { return }
+            router.handle(captured)
+        }
+    }
+
     /// Select an area, OCR it on-device, put the text on the clipboard.
     func captureText() {
         run { [self] in

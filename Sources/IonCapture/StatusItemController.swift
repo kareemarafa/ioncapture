@@ -55,6 +55,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             "Capture Previous Area", #selector(capturePreviousArea),
             shortcut: .capturePreviousArea))
         menu.addItem(makeCaptureItem(
+            "Scrolling Capture", #selector(captureScrolling),
+            shortcut: .captureScrolling))
+        menu.addItem(makeCaptureItem(
             "Copy Text (OCR)", #selector(captureText), shortcut: .captureText))
         menu.addItem(.separator())
 
@@ -139,6 +142,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func captureText() { coordinator.captureText() }
     @objc private func allInOne() { coordinator.captureAllInOne() }
+    @objc private func captureScrolling() { coordinator.captureScrolling() }
 
     @objc private func annotateLast() {
         guard let url = historyStore.prunedHistory().entries.first else { return }

@@ -14,6 +14,8 @@ extension KeyboardShortcuts.Name {
         "captureText", default: .init(.o, modifiers: [.control, .shift]))
     static let allInOne = Self(
         "allInOne", default: .init(.c, modifiers: [.control, .shift]))
+    static let captureScrolling = Self(
+        "captureScrolling", default: .init(.l, modifiers: [.control, .shift]))
 }
 
 /// Binds global hotkeys (Carbon-backed via the KeyboardShortcuts package)
@@ -43,6 +45,9 @@ final class HotkeyManager {
         }
         KeyboardShortcuts.onKeyUp(for: .allInOne) { [weak coordinator] in
             coordinator?.captureAllInOne()
+        }
+        KeyboardShortcuts.onKeyUp(for: .captureScrolling) { [weak coordinator] in
+            coordinator?.captureScrolling()
         }
     }
 }

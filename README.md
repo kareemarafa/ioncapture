@@ -1,8 +1,11 @@
 # IonCapture
 
-A native macOS menu bar screenshot app replicating **CleanShot X's basic
-capture features** — strictly local. No cloud, no accounts, no analytics,
-no network code, and no post-capture editor.
+**A free, open-source CleanShot X alternative for macOS — screenshots, OCR,
+scrolling capture, and a full annotation editor. 100% local: no cloud, no
+accounts, no analytics, not a single line of network code.**
+
+A native Swift menu bar app (macOS 14+, Apple Silicon + Intel) built on
+ScreenCaptureKit. Your screen never leaves your Mac.
 
 ## Features
 
@@ -93,7 +96,14 @@ them, saves files owner-only (0600), and cleans its temp captures on quit.
 ## Architecture
 
 See `docs/ARCHITECTURE.md`. Core logic (settings, geometry, filename
-templating, history) lives in the UI-free `IonCaptureCore` module with
-unit tests; the app layer is AppKit + SwiftUI on ScreenCaptureKit
-(macOS 14+). Selected patterns ported from BSD-3-licensed projects —
-see `THIRD_PARTY_LICENSES.md`.
+templating, history, stitching) lives in the UI-free `IonCaptureCore`
+module with unit tests; the app layer is AppKit + SwiftUI on
+ScreenCaptureKit (macOS 14+). Selected patterns ported from
+BSD-3-licensed projects — see `THIRD_PARTY_LICENSES.md`.
+
+## License
+
+[MIT](LICENSE). Ported patterns and the one dependency keep their original
+notices in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+Contributions welcome — the roadmap of open items lives in
+[docs/ROADMAP.md](docs/ROADMAP.md).

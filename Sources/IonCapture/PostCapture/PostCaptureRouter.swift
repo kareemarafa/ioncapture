@@ -67,7 +67,7 @@ final class PostCaptureRouter {
                 dismissAfter: settings.autoDismissOverlay
                     ? settings.overlayDismissSeconds : 0)
         }
-        TemporaryCaptureCleaner.sweepStale(excluding: quickAccess.currentURL)
+        TemporaryCaptureCleaner.sweepStale(excluding: quickAccess.currentURLs)
     }
 
     // MARK: - Disk (off-main)

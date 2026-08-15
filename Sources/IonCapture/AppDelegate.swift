@@ -43,14 +43,15 @@ enum TemporaryCaptureCleaner {
     /// `excluding` protects the file a visible thumbnail still references —
     /// with auto-dismiss off it can legitimately outlive the age limit.
     static func sweepStale(
-        olderThan age: TimeInterval = 60 * 60, excluding: URL? = nil
+        olderThan age: TimeInterval = 60 * 60, excluding: [URL] = []
     ) {
         guard let files = try? FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: [.contentModificationDateKey])
         else { return }
         let cutoff = Date().addingTimeInterval(-age)
+        let excludedPaths = Set(excluding.map(\.path))
         for file in files {
-            if let excluding, file.path == excluding.path { continue }
+            if excludedPaths.contains(file.path) { continue }
             let modified = (try? file.resourceValues(
                 forKeys: [.contentModificationDateKey]))?.contentModificationDate
             if let modified, modified < cutoff {

@@ -14,7 +14,9 @@ final class QuickAccessPanelController {
 
     private var panel: NSPanel?
     private var dismissTask: Task<Void, Never>?
+    private var screenFollowTask: Task<Void, Never>?
     private var autoDismissDelay: Double = 0
+    private var isDraggingOut = false
     private var defaultSaveDirectory: () -> URL
     private let openEditor: (URL) -> Void
 
@@ -47,6 +49,7 @@ final class QuickAccessPanelController {
         positionPanel()
         panel?.orderFrontRegardless()
         scheduleAutoDismiss()
+        startFollowingActiveScreen()
     }
 
     private func scheduleAutoDismiss() {
@@ -62,9 +65,68 @@ final class QuickAccessPanelController {
     func dismiss() {
         dismissTask?.cancel()
         dismissTask = nil
+        screenFollowTask?.cancel()
+        screenFollowTask = nil
+        isDraggingOut = false
         panel?.orderOut(nil)
         panel = nil
         currentURL = nil
+    }
+
+    // MARK: - Drag session bookkeeping
+
+    func dragDidStart() {
+        isDraggingOut = true
+        pauseAutoDismiss()
+    }
+
+    func dragDidEnd(dropped: Bool) {
+        isDraggingOut = false
+        if dropped {
+            dismiss()
+        } else {
+            resumeAutoDismiss()
+        }
+    }
+
+    // MARK: - Multi-display: follow the active screen
+
+    /// While visible, the thumbnail relocates to whichever screen the user is
+    /// working on (the one containing the pointer), so it is never stranded
+    /// on another display. Never moves mid-hover (same screen by definition)
+    /// or mid-drag.
+    private func startFollowingActiveScreen() {
+        screenFollowTask?.cancel()
+        screenFollowTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled else { return }
+                self?.followActiveScreenIfNeeded()
+            }
+        }
+    }
+
+    private func followActiveScreenIfNeeded() {
+        guard let panel, panel.isVisible, !isDraggingOut else { return }
+        let mouse = NSEvent.mouseLocation
+        guard
+            let activeScreen = NSScreen.screens.first(where: {
+                $0.frame.contains(mouse)
+            }),
+            activeScreen.displayID != panel.screen?.displayID
+        else {
+            return
+        }
+
+        let frame = activeScreen.visibleFrame
+        let target = NSRect(
+            origin: NSPoint(x: frame.minX + 12, y: frame.minY + 12),
+            size: panelSize)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.25
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            panel.animator().setFrame(target, display: true)
+        }
     }
 
     /// Called on hover-in so the panel doesn't vanish mid-interaction.
@@ -177,13 +239,9 @@ struct QuickAccessCardView: View {
                     FileDragView(
                         fileURL: controller.currentURL,
                         preview: image,
-                        onDragStarted: { controller.pauseAutoDismiss() },
+                        onDragStarted: { controller.dragDidStart() },
                         onDragEnded: { dropped in
-                            if dropped {
-                                controller.dismiss()
-                            } else {
-                                controller.resumeAutoDismiss()
-                            }
+                            controller.dragDidEnd(dropped: dropped)
                         },
                         onClick: { controller.editCurrent() })
                     if isHovered {

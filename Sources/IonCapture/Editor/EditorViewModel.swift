@@ -18,6 +18,10 @@ final class EditorViewModel {
     var tool: EditorTool = .draw(.arrow)
     var color: AnnotationColor = .red
     var lineWidth: CGFloat = 4
+    var arrowCurved = false
+    var textStyle: TextAnnotationStyle = .plain
+    /// Aspect lock for the crop tool (width/height; nil = free).
+    var cropAspect: CGFloat?
     private(set) var isDirty = false
 
     var onContentChanged: (() -> Void)?
@@ -37,7 +41,41 @@ final class EditorViewModel {
     var fontSize: CGFloat { 12 + lineWidth * 3 }
 
     var currentStyle: AnnotationStyle {
-        AnnotationStyle(color: color, lineWidth: lineWidth, fontSize: fontSize)
+        AnnotationStyle(
+            color: color, lineWidth: lineWidth, fontSize: fontSize,
+            arrowCurved: arrowCurved, textStyle: textStyle)
+    }
+
+    // MARK: - Background frame (undoable document state)
+
+    var background: EditorBackground { state.background }
+
+    func setBackgroundFill(_ fill: EditorBackground.Fill?) {
+        var updated = state.background
+        updated.fill = fill
+        if fill != nil, updated.padding == 0 {
+            updated.padding = 30
+            updated.shadow = true
+        }
+        commit(state.withBackground(updated))
+    }
+
+    func setBackgroundPadding(_ padding: CGFloat) {
+        var updated = state.background
+        updated.padding = padding
+        commit(state.withBackground(updated))
+    }
+
+    func toggleBackgroundShadow() {
+        var updated = state.background
+        updated.shadow.toggle()
+        commit(state.withBackground(updated))
+    }
+
+    func setBackgroundAspect(_ aspect: CGFloat?) {
+        var updated = state.background
+        updated.aspect = aspect
+        commit(state.withBackground(updated))
     }
 
     // MARK: - Document mutations (each pushes one undo step)

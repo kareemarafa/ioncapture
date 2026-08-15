@@ -16,6 +16,16 @@ public enum AnnotationHitTester {
     public static func hits(_ point: CGPoint, annotation: Annotation) -> Bool {
         let reach = annotation.style.lineWidth / 2 + tolerance
         switch annotation.kind {
+        case .arrow where annotation.style.arrowCurved:
+            let control = AnnotationGeometry.curvedArrowControlPoint(
+                from: annotation.start, to: annotation.end)
+            let samples = AnnotationGeometry.quadCurvePoints(
+                from: annotation.start, control: control, to: annotation.end)
+            for index in 0..<(samples.count - 1)
+            where distanceToSegment(point, samples[index], samples[index + 1]) <= reach {
+                return true
+            }
+            return false
         case .line, .arrow:
             return distanceToSegment(point, annotation.start, annotation.end) <= reach
         case .pen, .highlighter:
@@ -34,7 +44,7 @@ public enum AnnotationHitTester {
             let inner = annotation.rect.insetBy(dx: reach, dy: reach)
             return outer.contains(point)
                 && !(inner.width > 0 && inner.height > 0 && inner.contains(point))
-        case .text, .blur:
+        case .text, .blur, .gaussianBlur, .filledRectangle, .spotlight:
             return annotation.rect.insetBy(dx: -tolerance, dy: -tolerance)
                 .contains(point)
         case .counter:

@@ -5,12 +5,25 @@ public enum AnnotationKind: String, Sendable, CaseIterable {
     case arrow
     case line
     case rectangle
+    case filledRectangle
     case ellipse
     case pen
     case highlighter
     case text
     case counter
+    /// Mosaic pixelation.
     case blur
+    /// Smooth gaussian blur.
+    case gaussianBlur
+    /// Dims everything outside the marked area.
+    case spotlight
+}
+
+/// Visual treatment of a text annotation.
+public enum TextAnnotationStyle: String, Sendable, CaseIterable {
+    case plain
+    case boxed
+    case outlined
 }
 
 /// RGBA color in a UI-framework-free representation.
@@ -45,11 +58,23 @@ public struct AnnotationStyle: Equatable, Sendable {
     public var color: AnnotationColor
     public var lineWidth: CGFloat
     public var fontSize: CGFloat
+    /// Arrows only: curved (quadratic bezier) instead of straight.
+    public var arrowCurved: Bool
+    /// Text only.
+    public var textStyle: TextAnnotationStyle
 
-    public init(color: AnnotationColor, lineWidth: CGFloat, fontSize: CGFloat = 18) {
+    public init(
+        color: AnnotationColor,
+        lineWidth: CGFloat,
+        fontSize: CGFloat = 18,
+        arrowCurved: Bool = false,
+        textStyle: TextAnnotationStyle = .plain
+    ) {
         self.color = color
         self.lineWidth = lineWidth
         self.fontSize = fontSize
+        self.arrowCurved = arrowCurved
+        self.textStyle = textStyle
     }
 }
 

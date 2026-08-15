@@ -51,14 +51,28 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
 
     // MARK: - Coordinate mapping (image points <-> view)
 
+    /// Canvas content = image plus the live background frame (when enabled).
+    private var framedPointSize: CGSize {
+        viewModel.state.background.framedCanvasSize(for: viewModel.imagePointSize)
+    }
+
+    /// Image origin inside the framed canvas (content is centered).
+    private var contentInset: CGPoint {
+        let framed = framedPointSize
+        let image = viewModel.imagePointSize
+        return CGPoint(
+            x: (framed.width - image.width) / 2,
+            y: (framed.height - image.height) / 2)
+    }
+
     private var fitScale: CGFloat {
-        let size = viewModel.imagePointSize
+        let size = framedPointSize
         guard size.width > 0, size.height > 0, bounds.width > 0 else { return 1 }
         return min(bounds.width / size.width, bounds.height / size.height)
     }
 
     private var imageOrigin: CGPoint {
-        let size = viewModel.imagePointSize
+        let size = framedPointSize
         let scale = fitScale
         return CGPoint(
             x: (bounds.width - size.width * scale) / 2,
@@ -67,19 +81,21 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
 
     private func toImage(_ viewPoint: CGPoint) -> CGPoint {
         let origin = imageOrigin
+        let inset = contentInset
         let scale = fitScale
         let size = viewModel.imagePointSize
         return CGPoint(
-            x: min(max((viewPoint.x - origin.x) / scale, 0), size.width),
-            y: min(max((viewPoint.y - origin.y) / scale, 0), size.height))
+            x: min(max((viewPoint.x - origin.x) / scale - inset.x, 0), size.width),
+            y: min(max((viewPoint.y - origin.y) / scale - inset.y, 0), size.height))
     }
 
     private func toView(_ imagePoint: CGPoint) -> CGPoint {
         let origin = imageOrigin
+        let inset = contentInset
         let scale = fitScale
         return CGPoint(
-            x: origin.x + imagePoint.x * scale,
-            y: origin.y + imagePoint.y * scale)
+            x: origin.x + (imagePoint.x + inset.x) * scale,
+            y: origin.y + (imagePoint.y + inset.y) * scale)
     }
 
     // MARK: - Drawing
@@ -95,8 +111,22 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
         context.translateBy(x: imageOrigin.x, y: imageOrigin.y)
         context.scaleBy(x: fitScale, y: fitScale)
 
-        NSImage(cgImage: viewModel.baseImage, size: size)
-            .draw(in: CGRect(origin: .zero, size: size))
+        drawBackgroundFrame(in: context)
+        context.translateBy(x: contentInset.x, y: contentInset.y)
+
+        if viewModel.state.background.shadow,
+           viewModel.state.background.isEnabled {
+            context.saveGState()
+            context.setShadow(
+                offset: CGSize(width: 0, height: 6), blur: 16,
+                color: CGColor(gray: 0, alpha: 0.35))
+            NSImage(cgImage: viewModel.baseImage, size: size)
+                .draw(in: CGRect(origin: .zero, size: size))
+            context.restoreGState()
+        } else {
+            NSImage(cgImage: viewModel.baseImage, size: size)
+                .draw(in: CGRect(origin: .zero, size: size))
+        }
 
         AnnotationRenderer.draw(
             displayedAnnotations(), in: context,
@@ -106,6 +136,38 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
         drawCropOverlay(in: context)
         drawSelectionChrome(in: context)
         context.restoreGState()
+    }
+
+    /// Live preview of the export background frame.
+    private func drawBackgroundFrame(in context: CGContext) {
+        let background = viewModel.state.background
+        guard background.isEnabled else { return }
+        let full = CGRect(origin: .zero, size: framedPointSize)
+        switch background.fill {
+        case .color(let color):
+            context.setFillColor(AnnotationRenderer.cgColor(color))
+            context.fill(full)
+        case .gradient(let top, let bottom):
+            // View space is flipped: "top" color belongs at minY.
+            if let gradient = CGGradient(
+                colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
+                colors: [
+                    AnnotationRenderer.cgColor(top),
+                    AnnotationRenderer.cgColor(bottom),
+                ] as CFArray,
+                locations: [0, 1]) {
+                context.saveGState()
+                context.clip(to: full)
+                context.drawLinearGradient(
+                    gradient,
+                    start: CGPoint(x: full.midX, y: 0),
+                    end: CGPoint(x: full.midX, y: full.maxY),
+                    options: [])
+                context.restoreGState()
+            }
+        case nil:
+            break
+        }
     }
 
     private func displayedAnnotations() -> [Annotation] {
@@ -192,7 +254,8 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
         switch annotation.kind {
         case .line, .arrow:
             return [(.start, annotation.start), (.end, annotation.end)]
-        case .rectangle, .ellipse, .blur, .text:
+        case .rectangle, .filledRectangle, .ellipse, .blur, .gaussianBlur,
+             .spotlight, .text:
             let rect = annotation.rect
             return [
                 (.corner(0), CGPoint(x: rect.minX, y: rect.minY)),
@@ -292,7 +355,17 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
         case .resize(let original, let handle):
             transient = resized(original, handle: handle, to: point)
         case .crop:
-            draftCrop = SelectionGeometry.normalizedRect(from: dragAnchor, to: point)
+            let bounds = CGRect(origin: .zero, size: viewModel.imagePointSize)
+            var rect: CGRect
+            if let aspect = viewModel.cropAspect {
+                rect = AnnotationGeometry.aspectConstrainedRect(
+                    from: dragAnchor, to: point, aspect: aspect)
+            } else {
+                rect = SelectionGeometry.normalizedRect(from: dragAnchor, to: point)
+            }
+            rect = AnnotationGeometry.snappedToEdges(
+                rect, in: bounds, threshold: 8 / fitScale)
+            draftCrop = SelectionGeometry.clamped(rect, to: bounds)
         case .none:
             return
         }
@@ -443,10 +516,10 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
     private func measuredEnd(for annotation: Annotation, text: String) -> CGPoint {
         var probe = annotation
         probe.text = text
-        let size = AnnotationRenderer.attributedText(probe).size()
+        let size = AnnotationRenderer.textDisplaySize(probe)
         return CGPoint(
-            x: annotation.start.x + size.width + 4,
-            y: annotation.start.y + size.height + 2)
+            x: annotation.start.x + size.width,
+            y: annotation.start.y + size.height)
     }
 
     private func cancelTextEditing() {

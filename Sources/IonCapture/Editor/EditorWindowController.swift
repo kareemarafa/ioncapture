@@ -59,7 +59,7 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
         window.title = viewModel.fileURL.lastPathComponent
         window.isReleasedWhenClosed = false
         window.delegate = self
-        window.contentMinSize = NSSize(width: 720, height: 320)
+        window.contentMinSize = NSSize(width: 1000, height: 360)
         window.contentView = NSHostingView(
             rootView: EditorRootView(
                 viewModel: viewModel,
@@ -92,7 +92,7 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
         let fit = min(
             1, maxCanvas.width / imageSize.width, maxCanvas.height / imageSize.height)
         return NSSize(
-            width: max(720, imageSize.width * fit),
+            width: max(1000, imageSize.width * fit),
             height: imageSize.height * fit + toolbarHeight)
     }
 

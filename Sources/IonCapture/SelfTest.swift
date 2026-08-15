@@ -231,10 +231,26 @@ enum SelfTest {
                 style: AnnotationStyle(color: .blue, lineWidth: 4))
             counter.number = 1
 
+            var curvedArrow = Annotation(
+                kind: .arrow, start: CGPoint(x: 80, y: 300),
+                end: CGPoint(x: 260, y: 380),
+                style: AnnotationStyle(color: .green, lineWidth: 4))
+            curvedArrow.style.arrowCurved = true
+            var boxedText = Annotation(
+                kind: .text, start: CGPoint(x: 330, y: 360),
+                end: CGPoint(x: 520, y: 400),
+                style: AnnotationStyle(color: .yellow, lineWidth: 4, fontSize: 22))
+            boxedText.text = "boxed style"
+            boxedText.style.textStyle = .boxed
+
             let state = EditorState()
+                .adding(Annotation(
+                    kind: .spotlight, start: CGPoint(x: 40, y: 40),
+                    end: CGPoint(x: 720, y: 420), style: style))
                 .adding(Annotation(
                     kind: .arrow, start: CGPoint(x: 80, y: 80),
                     end: CGPoint(x: 240, y: 200), style: style))
+                .adding(curvedArrow)
                 .adding(Annotation(
                     kind: .line, start: CGPoint(x: 80, y: 240),
                     end: CGPoint(x: 240, y: 240),
@@ -244,17 +260,30 @@ enum SelfTest {
                     end: CGPoint(x: 580, y: 160),
                     style: AnnotationStyle(color: .blue, lineWidth: 4)))
                 .adding(Annotation(
+                    kind: .filledRectangle, start: CGPoint(x: 490, y: 180),
+                    end: CGPoint(x: 580, y: 260),
+                    style: AnnotationStyle(color: .purple, lineWidth: 4)))
+                .adding(Annotation(
                     kind: .ellipse, start: CGPoint(x: 300, y: 180),
                     end: CGPoint(x: 460, y: 280),
                     style: AnnotationStyle(color: .orange, lineWidth: 4)))
                 .adding(pen)
                 .adding(highlight)
                 .adding(text)
+                .adding(boxedText)
                 .adding(counter)
                 .adding(Annotation(
                     kind: .blur, start: CGPoint(x: 600, y: 60),
                     end: CGPoint(x: 760, y: 180), style: style))
+                .adding(Annotation(
+                    kind: .gaussianBlur, start: CGPoint(x: 600, y: 280),
+                    end: CGPoint(x: 760, y: 400), style: style))
                 .withCrop(CGRect(x: 20, y: 20, width: 740, height: 440))
+                .withBackground(EditorBackground(
+                    fill: .gradient(
+                        top: AnnotationColor(red: 0.35, green: 0.30, blue: 0.90),
+                        bottom: AnnotationColor(red: 0.15, green: 0.55, blue: 0.95)),
+                    padding: 30, shadow: true, aspect: nil))
 
             let flattened = AnnotationRenderer.flatten(
                 baseImage: base.image, state: state, scale: scale)
@@ -263,9 +292,11 @@ enum SelfTest {
                 .write(to: url, options: .atomic)
             print("editor: \(flattened.width)x\(flattened.height)px -> \(url.path)")
 
-            let expected = (Int(740 * scale), Int(440 * scale))
+            // 740x440 crop + 30pt background padding per side.
+            let expected = (Int(800 * scale), Int(500 * scale))
             guard flattened.width == expected.0, flattened.height == expected.1 else {
-                print("RESULT: FAIL — crop expected \(expected)")
+                print("RESULT: FAIL — expected \(expected), "
+                    + "got (\(flattened.width), \(flattened.height))")
                 exit(1)
             }
             print("RESULT: PASS")

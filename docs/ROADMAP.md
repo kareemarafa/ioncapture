@@ -20,36 +20,32 @@ non-goal (IonCapture is local-only by design).
 ## Missing — prioritized
 
 ### P0 — core pillars (define a real CleanShot alternative)
-1. **Screen recording (video + GIF)** — area/window/fullscreen via
-   SCStream + AVAssetWriter; system audio + mic optional. Biggest gap;
-   largest effort. Their extras (click highlight, keystroke overlay, camera
-   bubble, trim editor) are follow-ups, not v1.
-2. **OCR / copy text from screen** — Vision `VNRecognizeTextRequest`,
-   fully on-device (matches our privacy stance). Low effort, huge utility.
-3. **Pin / floating screenshots** — capture → borderless always-on-top
-   window ("keep reference visible"). Low effort, high utility.
-4. **Scrolling capture** — capture + auto-scroll + stitch. Marquee feature
-   but the hardest single item (per-app scrolling heuristics, seam
-   stitching). Worth doing after 1–3.
+1. **Screen recording (video + GIF)** — ⏭ deliberately skipped (user call,
+   2026-08-15). Only remaining pillar.
+2. ✅ **OCR / copy text from screen** — shipped (⌃⇧O, on-device Vision,
+   auto language detection).
+3. ✅ **Pin / floating screenshots** — shipped (menu + thumbnail context
+   menu; drag, context menu, Esc/⌘W).
+4. ✅ **Scrolling capture** — shipped (⌃⇧L; auto-scroll + row-hash
+   stitching, Accessibility-gated, stop panel).
 
-### P1 — editor depth
-5. **Blur (smooth/gaussian)** next to pixelate; **randomized pixelate**
-   (anti-recovery hardening).
-6. **Spotlight tool** (dim everything except emphasis area).
-7. **Filled rectangle**, **arrow styles** (incl. curved), **text styles**,
-   **pencil auto-smoothing** (Catmull-Rom).
-8. **Background tool in editor** — padding slider, plain color/gradient/
-   custom image, aspect presets for social, auto-balance.
-9. **Crop with aspect-ratio lock + edge snapping.**
+### P1 — editor depth — ✅ ALL SHIPPED (2026-08-15)
+5. ✅ Gaussian blur + randomized pixelate
+6. ✅ Spotlight tool
+7. ✅ Filled rectangle, curved arrows, text styles (plain/boxed/outlined),
+   pencil Catmull-Rom smoothing
+8. ✅ Background tool in editor (color/gradient fills, padding, shadow,
+   aspect presets; custom-image fill and auto-balance not done)
+9. ✅ Crop aspect-ratio lock + edge snapping
 
-### P2 — capture polish
-10. **Magnifier/loupe** in the crosshair overlay (pixel-precise selection).
-11. **Freeze screen** during selection (capture moving content).
-12. **Window capture options** — include shadow, padding, desktop/custom
-    background behind the window.
-13. **All-In-One mode** — one hotkey, switch modes in-overlay, fixed-size /
-    aspect-locked selection input.
-14. **Timer for all modes** + configurable delay + on-screen countdown.
+### P2 — capture polish — ✅ ALL SHIPPED (2026-08-15)
+10. ✅ Magnifier loupe (shown when freeze is on)
+11. ✅ Freeze screen during selection (default on, Preferences toggle)
+12. ✅ Window capture shadow / padding / background (transparent/white/black;
+    desktop-wallpaper background not done)
+13. ✅ All-In-One mode (⌃⇧C: mode bar, Enter repeats previous area;
+    numeric size entry not done)
+14. ✅ Universal self-timer with on-screen countdown (Preferences)
 
 ### P3 — workflow extras
 15. **Capture history window** — browse, filter by type, restore, delete
@@ -57,9 +53,8 @@ non-goal (IonCapture is local-only by design).
 16. **Combine multiple images** in the editor (drag another image in).
 17. **Editable project file format** (save annotations, re-edit later).
 
-## Suggested build order
+## Status
 
-OCR (2) and Pinning (3) first — days, not weeks, and instantly useful.
-Then recording v1 (1) as the next major milestone. Editor depth (P1) can be
-interleaved as smaller wins. Scrolling capture (4) and history window (15)
-after recording ships.
+Everything except screen recording (P0-1, skipped by choice) and P3 shipped
+on 2026-08-15. Remaining candidates: recording, P3 items, and the small
+not-done sub-features noted inline above.

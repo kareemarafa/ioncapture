@@ -23,48 +23,78 @@ final class PostCaptureRouter {
         self.quickAccess = quickAccess
     }
 
-    /// Handles one captured image end to end. Errors surface as alerts —
-    /// a failed save must never be silent.
+    /// Handles one captured image end to end. Scale/encode/write run off the
+    /// main actor (captures can be large, save dirs can be network volumes);
+    /// errors surface as alerts — a failed save must never be silent.
     func handle(_ captured: CapturedImage) {
         let settings = settingsProvider()
+        let input = ImageBox(image: captured.image)
+        let scale = captured.scale
 
-        let image = ImageScaler.downscaledIfNeeded(
-            captured.image,
-            scale: captured.scale,
-            enabled: settings.downscaleRetina)
-
-        do {
-            let data = try ImageEncoder.encode(image, as: settings.format)
-            let url = try write(data: data, settings: settings)
-
-            if settings.copyToClipboard {
-                copyToClipboard(image: image, fileURL: settings.saveToDisk ? url : nil)
+        Task { @MainActor [weak self] in
+            do {
+                let processed = try await Self.processOffMain(
+                    input: input, scale: scale, settings: settings)
+                self?.fanOut(
+                    image: processed.image.image, url: processed.url, settings: settings)
+            } catch {
+                self?.presentError(error)
             }
-            if settings.saveToDisk {
-                historyStore.recordCapture(at: url)
-            }
-            if settings.playSound {
-                CaptureSoundPlayer.play()
-            }
-            if settings.showNotification {
-                postNotification(for: url, savedToDisk: settings.saveToDisk)
-            }
-            if settings.showQuickAccessOverlay {
-                quickAccess.show(
-                    fileURL: url,
-                    savedToDisk: settings.saveToDisk,
-                    dismissAfter: settings.overlayDismissSeconds)
-            }
-        } catch {
-            presentError(error)
         }
     }
 
-    // MARK: - Disk
+    private func fanOut(image: CGImage, url: URL, settings: AppSettings) {
+        if settings.copyToClipboard {
+            copyToClipboard(image: image, fileURL: settings.saveToDisk ? url : nil)
+        }
+        if settings.saveToDisk {
+            historyStore.recordCapture(at: url)
+        }
+        if settings.playSound {
+            CaptureSoundPlayer.play()
+        }
+        if settings.showNotification {
+            postNotification(for: url, savedToDisk: settings.saveToDisk)
+        }
+        if settings.showQuickAccessOverlay {
+            quickAccess.show(
+                fileURL: url,
+                savedToDisk: settings.saveToDisk,
+                dismissAfter: settings.overlayDismissSeconds)
+        }
+        TemporaryCaptureCleaner.sweepStale()
+    }
+
+    // MARK: - Disk (off-main)
+
+    /// CGImage is immutable and thread-safe; the box just carries it across
+    /// the detached-task boundary under strict concurrency.
+    private struct ImageBox: @unchecked Sendable {
+        let image: CGImage
+    }
+
+    private struct ProcessedCapture: @unchecked Sendable {
+        let image: ImageBox
+        let url: URL
+    }
+
+    private nonisolated static func processOffMain(
+        input: ImageBox, scale: CGFloat, settings: AppSettings
+    ) async throws -> ProcessedCapture {
+        try await Task.detached(priority: .userInitiated) {
+            let final = ImageScaler.downscaledIfNeeded(
+                input.image, scale: scale, enabled: settings.downscaleRetina)
+            let data = try ImageEncoder.encode(final, as: settings.format)
+            let url = try writeFile(data: data, settings: settings)
+            return ProcessedCapture(image: ImageBox(image: final), url: url)
+        }.value
+    }
 
     /// Always writes a file: to the configured folder when auto-save is on,
     /// otherwise to a temp folder so the overlay can still drag/save it.
-    private func write(data: Data, settings: AppSettings) throws -> URL {
+    private nonisolated static func writeFile(
+        data: Data, settings: AppSettings
+    ) throws -> URL {
         let directory: URL
         if settings.saveToDisk {
             directory = settings.resolvedSaveDirectory

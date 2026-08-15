@@ -38,9 +38,10 @@ enum TemporaryCaptureCleaner {
         try? FileManager.default.removeItem(at: directory)
     }
 
-    /// On launch: sweep leftovers from a previous run older than a day
-    /// (recent ones are kept in case a Quick Access Overlay drag references them).
-    static func sweepStale(olderThan age: TimeInterval = 24 * 60 * 60) {
+    /// Sweeps temp captures older than an hour (recent ones are kept because a
+    /// Quick Access Overlay drag may still reference them). Runs at launch and
+    /// after every capture, so clipboard-only usage cannot grow unbounded.
+    static func sweepStale(olderThan age: TimeInterval = 60 * 60) {
         guard let files = try? FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: [.contentModificationDateKey])
         else { return }

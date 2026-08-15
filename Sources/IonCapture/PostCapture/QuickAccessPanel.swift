@@ -14,6 +14,7 @@ final class QuickAccessPanelController {
 
     private var panel: NSPanel?
     private var dismissTask: Task<Void, Never>?
+    private var autoDismissDelay: Double = 0
     private var defaultSaveDirectory: () -> URL
 
     private let panelSize = NSSize(width: 224, height: 190)
@@ -26,16 +27,21 @@ final class QuickAccessPanelController {
         dismissTask?.cancel()
         currentURL = fileURL
         self.savedToDisk = savedToDisk
+        self.autoDismissDelay = seconds
 
         if panel == nil {
             createPanel()
         }
         positionPanel()
         panel?.orderFrontRegardless()
+        scheduleAutoDismiss()
+    }
 
-        guard seconds > 0 else { return }
+    private func scheduleAutoDismiss() {
+        dismissTask?.cancel()
+        guard autoDismissDelay > 0 else { return }
         dismissTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(seconds))
+            try? await Task.sleep(for: .seconds(self?.autoDismissDelay ?? 0))
             guard !Task.isCancelled else { return }
             self?.dismiss()
         }
@@ -49,10 +55,16 @@ final class QuickAccessPanelController {
         currentURL = nil
     }
 
-    /// Called on hover so the panel doesn't vanish mid-interaction.
+    /// Called on hover-in so the panel doesn't vanish mid-interaction.
     func pauseAutoDismiss() {
         dismissTask?.cancel()
         dismissTask = nil
+    }
+
+    /// Called on hover-out: the countdown restarts from the full delay, so the
+    /// user-configured auto-dismiss still happens after an incidental hover.
+    func resumeAutoDismiss() {
+        scheduleAutoDismiss()
     }
 
     // MARK: - Actions
@@ -164,7 +176,11 @@ struct QuickAccessCardView: View {
                 .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
                 .onHover { hovering in
                     withAnimation(.easeInOut(duration: 0.15)) { isHovered = hovering }
-                    if hovering { controller.pauseAutoDismiss() }
+                    if hovering {
+                        controller.pauseAutoDismiss()
+                    } else {
+                        controller.resumeAutoDismiss()
+                    }
                 }
                 .onDrag {
                     if let url = controller.currentURL {

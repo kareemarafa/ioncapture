@@ -23,6 +23,31 @@ no network code, and no post-capture editor.
   PNG/JPEG, filename template, hotkeys (fully customizable recorders),
   Retina downscaling, sounds, notifications, launch at login.
 
+## Install (end users)
+
+Download `IonCapture-<version>.dmg`, open it, drag **IonCapture** into
+**Applications**. First launch: **right-click → Open** (the build isn't
+notarized by Apple yet), then grant Screen Recording access in
+System Settings → Privacy & Security → Screen & System Audio Recording
+and relaunch. Runs on macOS 14+, Apple Silicon and Intel.
+
+## Release (maintainers)
+
+```sh
+Scripts/make-dmg.sh    # → build/IonCapture-<version>.dmg (universal binary)
+```
+
+Bump `CFBundleShortVersionString` in `Resources/Info.plist` per release.
+The script automatically upgrades to warning-free distribution when
+credentials exist:
+- a **Developer ID Application** certificate in the keychain (requires the
+  paid Apple Developer Program) → app + DMG are signed with it;
+- `IONCAPTURE_NOTARY_PROFILE=<profile>` (stored via
+  `xcrun notarytool store-credentials`) → DMG is notarized and stapled.
+
+Without those it produces an unsigned-for-distribution DMG with
+right-click→Open instructions included.
+
 ## Build
 
 Requires Xcode 27 (the build script points `DEVELOPER_DIR` at

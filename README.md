@@ -13,7 +13,12 @@ no network code, and no post-capture editor.
 - **Capture Previous Area** — instantly repeats the last selection. `⌃⇧R`
 - **Timed capture** — fullscreen after 3 or 10 seconds (menu bar).
 - **Quick Access Overlay** — CleanShot-style floating thumbnail after capture:
-  drag it into any app, or Copy / Save / Reveal / Close. No editor.
+  drag it into any app (Finder-style file drag), or Copy / Save / Reveal / Close.
+- **Annotation editor** — click the thumbnail (or its pencil button, or
+  menu → Annotate Last Capture): Select, Arrow, Line, Rectangle, Ellipse, Pen,
+  Highlighter, Text, numbered Counters, Pixelate, and Crop, with an 8-color
+  palette, three stroke weights, move/resize handles, undo/redo (⌘Z/⇧⌘Z),
+  Copy (⌘C), Save (⌘S) and Save As….
 - **Recent captures** in the menu bar; **Preferences** for save location,
   PNG/JPEG, filename template, hotkeys (fully customizable recorders),
   Retina downscaling, sounds, notifications, launch at login.

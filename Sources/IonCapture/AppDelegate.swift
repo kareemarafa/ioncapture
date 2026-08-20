@@ -77,10 +77,12 @@ final class AppContainer: NSObject {
     override init() {
         let settingsModel = SettingsModel(store: UserDefaultsSettingsStore())
         self.settingsModel = settingsModel
-        self.historyStore = HistoryStore()
+        let historyStore = HistoryStore()
+        self.historyStore = historyStore
         self.quickAccess = QuickAccessPanelController(
             defaultSaveDirectory: { settingsModel.settings.resolvedSaveDirectory },
-            openEditor: { url in EditorWindowController.open(fileURL: url) })
+            openEditor: { url in EditorWindowController.open(fileURL: url) },
+            onSaved: { url in historyStore.recordCapture(at: url) })
         self.router = PostCaptureRouter(
             settingsProvider: { settingsModel.settings },
             historyStore: historyStore,

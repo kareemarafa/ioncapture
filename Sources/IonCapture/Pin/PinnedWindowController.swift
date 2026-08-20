@@ -10,6 +10,10 @@ final class PinnedWindowController: NSObject, NSWindowDelegate {
     private static var pins: [PinnedWindowController] = []
     private static var cascadeOffset: CGFloat = 0
 
+    /// Temp files a pin still references must survive the stale sweep — the
+    /// pin's Copy / Show in Finder / Annotate actions read them from disk.
+    static var currentURLs: [URL] { pins.map(\.fileURL) }
+
     private let fileURL: URL
     private var window: NSWindow?
 

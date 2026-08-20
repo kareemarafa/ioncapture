@@ -49,25 +49,31 @@ final class PostCaptureRouter {
     private func fanOut(image: CGImage, url: URL, scale: CGFloat, settings: AppSettings) {
         if settings.copyToClipboard {
             copyToClipboard(
-                image: image, scale: scale, fileURL: settings.saveToDisk ? url : nil)
+                image: image, scale: scale,
+                fileURL: settings.autoSaveCaptures ? url : nil)
         }
-        if settings.saveToDisk {
+        if settings.autoSaveCaptures {
             historyStore.recordCapture(at: url)
         }
         if settings.playSound {
             CaptureSoundPlayer.play()
         }
         if settings.showNotification {
-            postNotification(for: url, savedToDisk: settings.saveToDisk)
+            postNotification(
+                for: url,
+                savedToDisk: settings.autoSaveCaptures,
+                copiedToClipboard: settings.copyToClipboard,
+                thumbnailShown: settings.showQuickAccessOverlay)
         }
         if settings.showQuickAccessOverlay {
             quickAccess.show(
                 fileURL: url,
-                savedToDisk: settings.saveToDisk,
+                savedToDisk: settings.autoSaveCaptures,
                 dismissAfter: settings.autoDismissOverlay
                     ? settings.overlayDismissSeconds : 0)
         }
-        TemporaryCaptureCleaner.sweepStale(excluding: quickAccess.currentURLs)
+        TemporaryCaptureCleaner.sweepStale(
+            excluding: quickAccess.currentURLs + PinnedWindowController.currentURLs)
     }
 
     // MARK: - Disk (off-main)
@@ -108,7 +114,7 @@ final class PostCaptureRouter {
         data: Data, settings: AppSettings
     ) throws -> URL {
         let directory: URL
-        if settings.saveToDisk {
+        if settings.autoSaveCaptures {
             directory = settings.resolvedSaveDirectory
         } else {
             directory = FileManager.default.temporaryDirectory
@@ -139,14 +145,27 @@ final class PostCaptureRouter {
 
     // MARK: - Notification
 
-    private func postNotification(for url: URL, savedToDisk: Bool) {
+    private func postNotification(
+        for url: URL, savedToDisk: Bool, copiedToClipboard: Bool,
+        thumbnailShown: Bool
+    ) {
         // UNUserNotificationCenter traps when running outside an app bundle.
         guard Bundle.main.bundleIdentifier != nil else { return }
         let content = UNMutableNotificationContent()
         content.title = "Screenshot captured"
-        content.body = savedToDisk
-            ? "Saved as \(url.lastPathComponent)"
-            : "Copied to clipboard"
+        // Only point at the thumbnail if the overlay is actually enabled;
+        // without it an unsaved capture has no save affordance at all.
+        if savedToDisk {
+            content.body = "Saved as \(url.lastPathComponent)"
+        } else if thumbnailShown {
+            content.body = copiedToClipboard
+                ? "Copied to clipboard — press Save on the thumbnail to keep it"
+                : "Not saved yet — press Save on the thumbnail to keep it"
+        } else if copiedToClipboard {
+            content.body = "Copied to clipboard (not saved to disk)"
+        } else {
+            content.body = "Not saved — turn on auto-save in Preferences to keep captures"
+        }
         content.userInfo = ["path": url.path]
         let request = UNNotificationRequest(
             identifier: UUID().uuidString, content: content, trigger: nil)

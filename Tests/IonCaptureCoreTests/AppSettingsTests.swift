@@ -8,7 +8,7 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(settings.saveDirectoryPath, "~/Desktop")
         XCTAssertEqual(settings.format, .png)
         XCTAssertEqual(settings.filenameTemplate, FilenameTemplate.defaultTemplate)
-        XCTAssertTrue(settings.saveToDisk)
+        XCTAssertFalse(settings.autoSaveCaptures)
         XCTAssertTrue(settings.copyToClipboard)
         XCTAssertTrue(settings.showQuickAccessOverlay)
         XCTAssertFalse(settings.autoDismissOverlay)
@@ -38,9 +38,9 @@ final class AppSettingsTests: XCTestCase {
 
     func testWithReturnsModifiedCopyWithoutTouchingOriginal() {
         let original = AppSettings.default
-        let modified = original.with { $0.saveToDisk = false }
-        XCTAssertFalse(modified.saveToDisk)
-        XCTAssertTrue(original.saveToDisk)
+        let modified = original.with { $0.autoSaveCaptures = true }
+        XCTAssertTrue(modified.autoSaveCaptures)
+        XCTAssertFalse(original.autoSaveCaptures)
         XCTAssertEqual(modified.format, original.format)
     }
 
@@ -61,6 +61,14 @@ final class AppSettingsTests: XCTestCase {
         let store = UserDefaultsSettingsStore(
             defaults: makeIsolatedDefaults(), key: "settings")
         XCTAssertEqual(store.load(), .default)
+    }
+
+    func testLegacySaveToDiskKeyIsNotMigrated() throws {
+        // 0.3 stored `saveToDisk`; manual save is now the default, so the old
+        // key must not silently re-enable auto-save.
+        let blob = Data(#"{"saveToDisk": true}"#.utf8)
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: blob)
+        XCTAssertFalse(decoded.autoSaveCaptures)
     }
 
     func testResolvedSaveDirectoryExpandsTilde() {

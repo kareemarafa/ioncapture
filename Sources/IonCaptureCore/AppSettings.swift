@@ -6,7 +6,10 @@ public struct AppSettings: Equatable, Codable, Sendable {
     public var saveDirectoryPath: String
     public var format: ImageFormat
     public var filenameTemplate: String
-    public var saveToDisk: Bool
+    /// Save every capture to the save folder immediately. Off (default):
+    /// captures stay in a temp folder until saved from the thumbnail, and
+    /// dragging the thumbnail out only exports — it never saves.
+    public var autoSaveCaptures: Bool
     public var copyToClipboard: Bool
     public var showQuickAccessOverlay: Bool
     /// Off by default: the thumbnail stays until the user closes it.
@@ -31,7 +34,7 @@ public struct AppSettings: Equatable, Codable, Sendable {
         saveDirectoryPath: "~/Desktop",
         format: .png,
         filenameTemplate: FilenameTemplate.defaultTemplate,
-        saveToDisk: true,
+        autoSaveCaptures: false,
         copyToClipboard: true,
         showQuickAccessOverlay: true,
         autoDismissOverlay: false,
@@ -72,8 +75,8 @@ public struct AppSettings: Equatable, Codable, Sendable {
             ?? defaults.format
         filenameTemplate = (try? container.decode(String.self, forKey: .filenameTemplate))
             ?? defaults.filenameTemplate
-        saveToDisk = (try? container.decode(Bool.self, forKey: .saveToDisk))
-            ?? defaults.saveToDisk
+        autoSaveCaptures = (try? container.decode(Bool.self, forKey: .autoSaveCaptures))
+            ?? defaults.autoSaveCaptures
         copyToClipboard = (try? container.decode(Bool.self, forKey: .copyToClipboard))
             ?? defaults.copyToClipboard
         showQuickAccessOverlay = (try? container.decode(Bool.self, forKey: .showQuickAccessOverlay))
@@ -114,7 +117,7 @@ public struct AppSettings: Equatable, Codable, Sendable {
         saveDirectoryPath: String,
         format: ImageFormat,
         filenameTemplate: String,
-        saveToDisk: Bool,
+        autoSaveCaptures: Bool,
         copyToClipboard: Bool,
         showQuickAccessOverlay: Bool,
         autoDismissOverlay: Bool,
@@ -134,7 +137,7 @@ public struct AppSettings: Equatable, Codable, Sendable {
         self.saveDirectoryPath = saveDirectoryPath
         self.format = format
         self.filenameTemplate = filenameTemplate
-        self.saveToDisk = saveToDisk
+        self.autoSaveCaptures = autoSaveCaptures
         self.copyToClipboard = copyToClipboard
         self.showQuickAccessOverlay = showQuickAccessOverlay
         self.autoDismissOverlay = autoDismissOverlay

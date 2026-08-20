@@ -87,7 +87,9 @@ struct ThumbnailCardView: View {
                 Spacer()
                 HStack(spacing: 8) {
                     pillButton("Copy") { controller.copyToClipboard(entry) }
-                    pillButton(entry.savedToDisk ? "Reveal" : "Save…") {
+                    // Unsaved captures live in a temp folder; Save is the
+                    // one-press way to keep them (Save As… in the menu).
+                    pillButton(entry.savedToDisk ? "Reveal" : "Save") {
                         controller.saveOrReveal(entry)
                     }
                 }

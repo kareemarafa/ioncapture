@@ -33,6 +33,8 @@ final class QuickAccessPanelController: NSObject {
     private var isDraggingOut = false
     private var defaultSaveDirectory: () -> URL
     private let openEditor: (URL) -> Void
+    /// Called with the destination after any explicit save (records history).
+    private let onSaved: (URL) -> Void
 
     static let cardSize = CGSize(width: 176, height: 132)
     private let cardSpacing: CGFloat = 10
@@ -45,10 +47,12 @@ final class QuickAccessPanelController: NSObject {
 
     init(
         defaultSaveDirectory: @escaping () -> URL,
-        openEditor: @escaping (URL) -> Void
+        openEditor: @escaping (URL) -> Void,
+        onSaved: @escaping (URL) -> Void
     ) {
         self.defaultSaveDirectory = defaultSaveDirectory
         self.openEditor = openEditor
+        self.onSaved = onSaved
         super.init()
     }
 
@@ -159,8 +163,31 @@ final class QuickAccessPanelController: NSObject {
             NSWorkspace.shared.activateFileViewerSelecting([entry.url])
             dismiss(entry.id)
         } else {
-            presentSavePanel(for: entry)
+            saveToDefaultDirectory(entry)
         }
+    }
+
+    /// One-press save: copies the temp capture into the configured save
+    /// folder (unique name, owner-only) and drops the temp original.
+    private func saveToDefaultDirectory(_ entry: ThumbnailEntry) {
+        do {
+            let destination = try CaptureFileSaver.saveCopy(
+                of: entry.url, to: defaultSaveDirectory())
+            removeTemporaryOriginal(of: entry)
+            onSaved(destination)
+            dismiss(entry.id)
+        } catch {
+            presentError("Could not save screenshot", error)
+        }
+    }
+
+    /// After an explicit save, an unsaved entry's temp original is obsolete.
+    /// Never touches files outside the app's temp folder — for an already
+    /// saved entry, `url` is the user's file.
+    private func removeTemporaryOriginal(of entry: ThumbnailEntry) {
+        guard entry.url.path.hasPrefix(
+            TemporaryCaptureCleaner.directory.path) else { return }
+        try? FileManager.default.removeItem(at: entry.url)
     }
 
     private func presentSavePanel(for entry: ThumbnailEntry) {
@@ -176,6 +203,8 @@ final class QuickAccessPanelController: NSObject {
                         try FileManager.default.removeItem(at: destination)
                     }
                     try FileManager.default.copyItem(at: entry.url, to: destination)
+                    self?.removeTemporaryOriginal(of: entry)
+                    self?.onSaved(destination)
                     self?.dismiss(entry.id)
                 } catch {
                     self?.presentError("Could not save screenshot", error)
@@ -204,6 +233,7 @@ final class QuickAccessPanelController: NSObject {
         add("Save to Desktop", #selector(menuSaveToDesktop))
         add("Save to Documents", #selector(menuSaveToDocuments))
         add("Save to Clipboard", #selector(menuSaveToClipboard))
+        add("Save As…", #selector(menuSaveAs))
         menu.addItem(.separator())
 
         let openTargets = [
@@ -248,6 +278,11 @@ final class QuickAccessPanelController: NSObject {
     @objc private func menuSaveToClipboard() {
         guard let entry = menuEntry else { return }
         copyToClipboard(entry)
+    }
+
+    @objc private func menuSaveAs() {
+        guard let entry = menuEntry else { return }
+        presentSavePanel(for: entry)
     }
 
     @objc private func menuOpenIn(_ sender: NSMenuItem) {
@@ -297,15 +332,11 @@ final class QuickAccessPanelController: NSObject {
 
     private func saveCopy(to directory: URL?) {
         guard let entry = menuEntry, let directory else { return }
-        let destination = FilenameTemplate.uniqueURL(
-            directory: directory,
-            baseName: entry.url.deletingPathExtension().lastPathComponent,
-            fileExtension: entry.url.pathExtension,
-            fileExists: { FileManager.default.fileExists(atPath: $0.path) })
         do {
-            try FileManager.default.copyItem(at: entry.url, to: destination)
-            try? FileManager.default.setAttributes(
-                [.posixPermissions: 0o600], ofItemAtPath: destination.path)
+            let destination = try CaptureFileSaver.saveCopy(
+                of: entry.url, to: directory)
+            removeTemporaryOriginal(of: entry)
+            onSaved(destination)
             dismiss(entry.id)
         } catch {
             presentError("Could not save screenshot", error)

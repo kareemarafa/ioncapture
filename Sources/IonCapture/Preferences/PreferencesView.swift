@@ -53,7 +53,14 @@ private struct GeneralSettingsTab: View {
             }
 
             Section("After Capture") {
-                Toggle("Save to disk", isOn: binding(\.saveToDisk))
+                Toggle("Automatically save to disk", isOn: binding(\.autoSaveCaptures))
+                if !model.settings.autoSaveCaptures {
+                    Text("Off: captures are kept temporarily — press Save on "
+                        + "the thumbnail to keep one. Dragging it out only "
+                        + "exports it to the drop target.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Toggle("Copy to clipboard", isOn: binding(\.copyToClipboard))
                 Toggle("Play sound", isOn: binding(\.playSound))
                 Toggle("Show notification", isOn: binding(\.showNotification))

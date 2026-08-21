@@ -181,10 +181,31 @@ enum SelfTest {
             let pngBytes = scratch.data(forType: .png)?.count ?? 0
             print("pasteboard items: \(types)")
             print("png bytes: \(pngBytes)")
-            scratch.releaseGlobally()
 
             guard pngBytes > 1000 else {
+                scratch.releaseGlobally()
                 print("RESULT: FAIL — png data missing/too small")
+                exit(1)
+            }
+
+            // Copy WITH a file URL must still be a single pasteboard item;
+            // a second item makes paste targets insert the image twice.
+            let fileURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("ioncapture-probe.png")
+            try ImageEncoder.encode(flattened, as: .png, scale: base.scale)
+                .write(to: fileURL)
+            defer { try? FileManager.default.removeItem(at: fileURL) }
+            PasteboardWriter.copy(
+                image: flattened, scale: base.scale, fileURL: fileURL,
+                to: scratch)
+            let itemCount = scratch.pasteboardItems?.count ?? 0
+            let hasFileURL = scratch.pasteboardItems?.first?.types
+                .contains(.fileURL) ?? false
+            print("with fileURL — items: \(itemCount), file-url type: \(hasFileURL)")
+            scratch.releaseGlobally()
+
+            guard itemCount == 1, hasFileURL else {
+                print("RESULT: FAIL — fileURL copy must be one item carrying public.file-url")
                 exit(1)
             }
             print("RESULT: PASS")

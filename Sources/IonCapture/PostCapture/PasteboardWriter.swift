@@ -23,9 +23,12 @@ enum CGImageFile {
 }
 
 /// Every clipboard copy goes through here so all of them carry the same
-/// types: PNG + TIFF data (exactly what the system screenshot tool provides,
-/// so every paste target recognizes the image) plus the nspasteboard.org
-/// "transient" marker so clipboard managers skip history.
+/// types, on a SINGLE pasteboard item: PNG + TIFF data (exactly what the
+/// system screenshot tool provides, so every paste target recognizes the
+/// image), optionally the file URL (so Finder-style targets paste the file),
+/// plus the nspasteboard.org "transient" marker so clipboard managers skip
+/// history. One item is load-bearing — writing the URL as a second item made
+/// multi-item paste targets insert the image twice.
 ///
 /// Deliberately NOT marked `org.nspasteboard.ConcealedType`: concealed is for
 /// passwords, and some paste handlers refuse concealed content outright —
@@ -54,13 +57,15 @@ enum PasteboardWriter {
         if let tiff = NSImage(cgImage: image, size: pointSize).tiffRepresentation {
             item.setData(tiff, forType: .tiff)
         }
+        // The file URL must live on the SAME item as the image data: a second
+        // pasteboard item makes multi-item-aware paste targets insert the
+        // image twice (once from data, once resolved from the URL).
+        if let fileURL {
+            item.setString(fileURL.absoluteString, forType: .fileURL)
+        }
         item.setString("", forType: transientType)
 
-        var objects: [NSPasteboardWriting] = [item]
-        if let fileURL {
-            objects.append(fileURL as NSURL)
-        }
-        pasteboard.writeObjects(objects)
+        pasteboard.writeObjects([item])
     }
 
     /// Copies an image file's content (thumbnail Copy button).

@@ -9,6 +9,11 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
 
     private static var openEditors: [URL: EditorWindowController] = [:]
 
+    static var currentURLs: [URL] { Array(openEditors.keys) }
+    static var unsavedCount: Int {
+        openEditors.values.filter(\.viewModel.isDirty).count
+    }
+
     /// Called after an editor window closes, with the file the user ended up
     /// with (the Save As destination when one was chosen). The app re-shows
     /// the Quick Access thumbnail here so the result can be dragged out.

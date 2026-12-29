@@ -44,6 +44,7 @@ final class QuickAccessPanelController: NSObject {
     private let maxStackDepth = 5
 
     var currentURLs: [URL] { entries.map(\.url) }
+    var unsavedURLs: [URL] { entries.filter { !$0.savedToDisk }.map(\.url) }
 
     init(
         defaultSaveDirectory: @escaping () -> URL,

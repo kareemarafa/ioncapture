@@ -1,7 +1,7 @@
 # IonCapture vs CleanShot X — feature gap & priorities
 
 Source: cleanshot.com/features, checked 2026-08-15. Cloud is a permanent
-non-goal (IonCapture is local-only by design).
+non-goal (captures are local-only by design).
 
 ## Already at parity (or close)
 

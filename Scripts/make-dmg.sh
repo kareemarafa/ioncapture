@@ -7,18 +7,35 @@
 #   DMG are signed with it, and — if IONCAPTURE_NOTARY_PROFILE names a stored
 #   `xcrun notarytool store-credentials` profile — the DMG is notarized and
 #   stapled, so downloads open with no warnings.
-# - Without one (Apple Development / ad-hoc), the DMG still works everywhere,
+# - With only an Apple Development certificate, the DMG still works everywhere,
 #   but users must right-click the app → Open the first time (Gatekeeper).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 
+# Installed copies only accept updates signed with this key, and a build
+# without it can never update itself.
+PUBLIC_KEY="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' Resources/Info.plist 2>/dev/null || true)"
+KEY_LENGTH="$( (base64 -d <<<"${PUBLIC_KEY}" 2>/dev/null || true) | wc -c | tr -d ' ')"
+if [[ "${KEY_LENGTH}" != 32 ]]; then
+    echo "error: Resources/Info.plist has no valid SUPublicEDKey, so this build could" >&2
+    echo "       never update itself. See \"Release\" in README.md." >&2
+    exit 1
+fi
+
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
 DMG="build/IonCapture-${VERSION}.dmg"
 STAGING="build/dmg-staging"
 
 Scripts/build-app.sh release universal
+
+# macOS ties the Screen Recording grant to the signing identity. An ad-hoc
+# build has none, so every automatic update would revoke the permission.
+if codesign -dv build/IonCapture.app 2>&1 | grep -q '^Signature=adhoc'; then
+    echo "error: a release needs a signing certificate, but this build is ad-hoc signed" >&2
+    exit 1
+fi
 
 echo "==> Staging DMG contents"
 rm -rf "${STAGING}" "${DMG}"
@@ -41,7 +58,9 @@ IonCapture — install instructions
    System Settings → Privacy & Security → Screen & System Audio Recording,
    then relaunch the app.
 
-IonCapture is fully local: no network access, no accounts, no analytics.
+Your captures never leave your Mac: no cloud, no accounts, no analytics.
+IonCapture only goes online to check GitHub for updates, and only if you
+agree to automatic checks or choose "Check for Updates…".
 EOF
 fi
 

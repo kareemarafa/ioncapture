@@ -4,10 +4,11 @@ import SwiftUI
 
 struct PreferencesView: View {
     let model: SettingsModel
+    let updates: UpdateController
 
     var body: some View {
         TabView {
-            GeneralSettingsTab(model: model)
+            GeneralSettingsTab(model: model, updates: updates)
                 .tabItem { Label("General", systemImage: "gearshape") }
             ShortcutsSettingsTab()
                 .tabItem { Label("Shortcuts", systemImage: "keyboard") }
@@ -22,6 +23,7 @@ struct PreferencesView: View {
 
 private struct GeneralSettingsTab: View {
     @Bindable var model: SettingsModel
+    let updates: UpdateController
 
     var body: some View {
         Form {
@@ -80,6 +82,8 @@ private struct GeneralSettingsTab: View {
                     Toggle("Launch at login", isOn: launchAtLoginBinding)
                 }
             }
+
+            UpdateSettingsSection(updates: updates)
         }
         .formStyle(.grouped)
     }

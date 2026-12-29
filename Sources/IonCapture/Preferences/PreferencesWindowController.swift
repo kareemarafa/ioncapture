@@ -7,9 +7,11 @@ final class PreferencesWindowController {
 
     private var window: NSWindow?
     private let model: SettingsModel
+    private let updates: UpdateController
 
-    init(model: SettingsModel) {
+    init(model: SettingsModel, updates: UpdateController) {
         self.model = model
+        self.updates = updates
     }
 
     func show() {
@@ -22,7 +24,7 @@ final class PreferencesWindowController {
             window.title = "IonCapture Preferences"
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(
-                rootView: PreferencesView(model: model))
+                rootView: PreferencesView(model: model, updates: updates))
             window.center()
             self.window = window
         }

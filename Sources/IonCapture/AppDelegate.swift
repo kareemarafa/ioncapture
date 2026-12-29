@@ -18,6 +18,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         true
     }
 
+    func applicationShouldTerminate(
+        _ sender: NSApplication
+    ) -> NSApplication.TerminateReply {
+        container?.confirmsQuit() == false ? .terminateCancel : .terminateNow
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         TemporaryCaptureCleaner.removeAll()
     }
@@ -70,6 +76,7 @@ final class AppContainer: NSObject {
     private let quickAccess: QuickAccessPanelController
     private let router: PostCaptureRouter
     private let coordinator: CaptureCoordinator
+    private let updates = UpdateController()
     private var hotkeys: HotkeyManager?
     private var statusItem: StatusItemController?
     private var preferencesWindow: PreferencesWindowController?
@@ -98,15 +105,18 @@ final class AppContainer: NSObject {
     }
 
     func start() {
-        let preferencesWindow = PreferencesWindowController(model: settingsModel)
+        let preferencesWindow = PreferencesWindowController(
+            model: settingsModel, updates: updates)
         self.preferencesWindow = preferencesWindow
         self.statusItem = StatusItemController(
             coordinator: coordinator,
             historyStore: historyStore,
+            updates: updates,
             openPreferences: { preferencesWindow.show() })
         self.hotkeys = HotkeyManager(coordinator: coordinator)
         configureNotifications()
         TemporaryCaptureCleaner.sweepStale()
+        updates.start()
 
         // Closing the editor returns to the draggable thumbnail.
         let quickAccess = self.quickAccess
@@ -121,6 +131,33 @@ final class AppContainer: NSObject {
                 dismissAfter: settings.autoDismissOverlay
                     ? settings.overlayDismissSeconds : 0)
         }
+    }
+
+    // MARK: - Quitting
+
+    /// Asks before an update discards unsaved work. Quitting by hand has never
+    /// asked, and still doesn't.
+    func confirmsQuit() -> Bool {
+        guard updates.isRelaunching, let warning = unsavedWork().warning
+        else { return true }
+        let alert = NSAlert()
+        alert.messageText = "Update IonCapture now?"
+        alert.informativeText = warning
+            + " To keep it, cancel and save first. The update stays ready."
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Update Anyway")
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
+    private func unsavedWork() -> UnsavedWork {
+        let temporaryFolder = TemporaryCaptureCleaner.directory.path
+        let openTemporaryFiles = (PinnedWindowController.currentURLs
+            + EditorWindowController.currentURLs)
+            .filter { $0.path.hasPrefix(temporaryFolder) }
+        return UnsavedWork(
+            captures: Set(quickAccess.unsavedURLs + openTemporaryFiles).count,
+            editors: EditorWindowController.unsavedCount)
     }
 
     // MARK: - Notifications (clicking one reveals the file)
@@ -141,7 +178,9 @@ extension AppContainer: UNUserNotificationCenterDelegate {
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let userInfo = response.notification.request.content.userInfo
-        if let path = userInfo["path"] as? String {
+        if UpdateNotification.matches(response) {
+            Task { @MainActor in self.updates.performMenuAction() }
+        } else if let path = userInfo["path"] as? String {
             let url = URL(fileURLWithPath: path)
             Task { @MainActor in
                 NSWorkspace.shared.activateFileViewerSelecting([url])

@@ -1,7 +1,8 @@
 # IonCapture — Product Requirements (v1)
 
 A native macOS menu bar screenshot utility replicating **CleanShot X's basic capture features**.
-Strictly local: **no cloud, no accounts, no network calls, no post-capture editor.**
+Strictly local: **no cloud, no accounts, no post-capture editor.** The only network
+access is the opt-in updater, added after v1.
 
 ## Goals
 
@@ -42,7 +43,8 @@ Quick Access Overlay for grabbing the result without an editor.
 - Screen Recording (TCC) — detect, explain, deep-link to System Settings pane.
 
 ## Non-goals (v1)
-- Cloud upload, share links, accounts, analytics, update checks — **no network code at all**.
+- Cloud upload, share links, accounts, analytics. (Update checks were a v1 non-goal
+  too; an opt-in updater was added later.)
 - Annotation/editor mode after capture.
 - Scrolling capture, OCR, screen recording (video/GIF), GIF export, desktop-icon hiding,
   wallpaper tool, self-destructing files. (Recording is the most likely v2 item.)
@@ -56,4 +58,5 @@ Quick Access Overlay for grabbing the result without an editor.
 ## Success criteria
 - App builds, launches as menu bar item, all capture modes produce correct PNG/JPEG
   files at Retina resolution on multi-display setups, hotkeys work globally,
-  overlay drag-out works, zero network activity.
+  overlay drag-out works, no network activity apart from
+  update checks the user agreed to.

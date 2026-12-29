@@ -8,17 +8,20 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let statusItem: NSStatusItem
     private let coordinator: CaptureCoordinator
     private let historyStore: HistoryStore
+    private let updates: UpdateController
     private let openPreferences: () -> Void
 
     init(
         coordinator: CaptureCoordinator,
         historyStore: HistoryStore,
+        updates: UpdateController,
         openPreferences: @escaping () -> Void
     ) {
         self.statusItem = NSStatusBar.system.statusItem(
             withLength: NSStatusItem.variableLength)
         self.coordinator = coordinator
         self.historyStore = historyStore
+        self.updates = updates
         self.openPreferences = openPreferences
         super.init()
 
@@ -79,6 +82,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         let preferencesItem = makeItem("Preferences…", #selector(showPreferences))
         preferencesItem.keyEquivalent = ","
         menu.addItem(preferencesItem)
+        if updates.isAvailable {
+            menu.addItem(makeItem(updates.status.menuTitle, #selector(updateApp)))
+        }
 
         let quitItem = NSMenuItem(
             title: "Quit IonCapture",
@@ -151,6 +157,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     @objc private func timed3() { coordinator.captureFullscreenAfterDelay(seconds: 3) }
     @objc private func timed10() { coordinator.captureFullscreenAfterDelay(seconds: 10) }
     @objc private func showPreferences() { openPreferences() }
+    @objc private func updateApp() { updates.performMenuAction() }
 
     @objc private func captureText() { coordinator.captureText() }
     @objc private func allInOne() { coordinator.captureAllInOne() }

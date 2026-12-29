@@ -64,13 +64,27 @@ Package.swift
 - `Preferences/` — SwiftUI `Settings`-style window: General / Shortcuts /
   Advanced tabs; `KeyboardShortcuts.Recorder` for hotkeys; `SMAppService`
   launch-at-login.
+- `Updates/` — `UpdateController` owns Sparkle: gentle reminders (menu item +
+  notification), "Restart to Update" for a menu bar app that rarely quits, and
+  the two preferences, which Sparkle persists itself. Does nothing in builds
+  without `SUPublicEDKey` (`UpdateConfiguration` in Core).
 
-## Dependencies (exactly one)
+## Dependencies (exactly two)
 - `sindresorhus/KeyboardShortcuts` (MIT) — Carbon hotkey registration +
   recorder UI. Battle-tested, SPM-native, no transitive deps.
 
-Zero networking frameworks; no analytics; no update checker. `network-client`
-entitlement intentionally absent.
+- `sparkle-project/Sparkle` (MIT) — the updater, and the only network client.
+  Embedded without its XPC services, which only sandboxed apps use.
+
+No other networking code; no analytics.
+
+## Updates
+- Feed: `appcast.xml` attached to the latest GitHub release (`SUFeedURL`).
+- `SUEnableAutomaticChecks` is deliberately unset, so Sparkle asks for consent
+  on the second launch and contacts nothing before that.
+- Signature checks are strict: signed feed, bound to this bundle identifier,
+  and archives verified before extraction. The cost is that a lost key can only
+  be replaced through a notarized Developer ID build.
 
 ## Capture flow
 

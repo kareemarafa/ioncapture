@@ -38,6 +38,15 @@ if [[ -d "${KS_BUNDLE}" ]]; then
     cp -R "${KS_BUNDLE}" "${APP_DIR}/Contents/Resources/"
 fi
 
+# Sparkle, the updater. Headers are build-time only, and the XPC services are
+# only used by sandboxed apps.
+SPARKLE="${APP_DIR}/Contents/Frameworks/Sparkle.framework"
+mkdir -p "${APP_DIR}/Contents/Frameworks"
+ditto "${BIN_PATH}/Sparkle.framework" "${SPARKLE}"
+for unused in Headers PrivateHeaders Modules XPCServices; do
+    rm -rf "${SPARKLE:?}/${unused}" "${SPARKLE:?}/Versions/Current/${unused}"
+done
+
 # Prefer Developer ID (distributable), then Apple Development (local TCC
 # stability), then ad-hoc. Override with IONCAPTURE_SIGN_ID.
 IDENTITY="${IONCAPTURE_SIGN_ID:-}"
@@ -49,9 +58,12 @@ if [[ -z "${IDENTITY}" ]]; then
     IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
         | awk -F'"' '/Apple Development/ {print $2; exit}')"
 fi
-SIGN_FLAGS=(--force --options runtime --entitlements Resources/IonCapture.entitlements)
-if [[ -z "${IDENTITY}" ]]; then
+SIGN_FLAGS=(--force --options runtime)
+if [[ -z "${IDENTITY}" || "${IDENTITY}" == "-" ]]; then
     IDENTITY="-"
+    # The hardened runtime only loads frameworks signed by the same team, and
+    # an ad-hoc signature has no team, so Sparkle would be refused at launch.
+    SIGN_FLAGS=(--force)
     echo "==> No signing identity found; using ad-hoc signature."
     echo "    Note: macOS may ask you to re-grant Screen Recording after rebuilds."
 elif [[ "${IDENTITY}" == Developer\ ID* ]]; then
@@ -59,7 +71,13 @@ elif [[ "${IDENTITY}" == Developer\ ID* ]]; then
     SIGN_FLAGS+=(--timestamp)
 fi
 
-echo "==> codesign (${IDENTITY}, hardened runtime)"
-codesign "${SIGN_FLAGS[@]}" --sign "${IDENTITY}" "${APP_DIR}"
+echo "==> codesign (${IDENTITY})"
+# Inside out: a signature covers the nested code that is already signed.
+for nested in "Versions/Current/Autoupdate" "Versions/Current/Updater.app" ""; do
+    codesign "${SIGN_FLAGS[@]}" --sign "${IDENTITY}" "${SPARKLE}${nested:+/${nested}}"
+done
+codesign "${SIGN_FLAGS[@]}" --entitlements Resources/IonCapture.entitlements \
+    --sign "${IDENTITY}" "${APP_DIR}"
+codesign --verify --deep --strict "${APP_DIR}"
 
 echo "==> Done: ${APP_DIR}"

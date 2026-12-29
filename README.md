@@ -1,8 +1,8 @@
 # IonCapture
 
 **A free, open-source CleanShot X alternative for macOS — screenshots, OCR,
-scrolling capture, and a full annotation editor. 100% local: no cloud, no
-accounts, no analytics, not a single line of network code.**
+scrolling capture, and a full annotation editor. Your captures stay on your
+Mac: no cloud, no accounts, no analytics.**
 
 A native Swift menu bar app (macOS 14+, Apple Silicon + Intel) built on
 ScreenCaptureKit. Your screen never leaves your Mac.
@@ -36,6 +36,8 @@ ScreenCaptureKit. Your screen never leaves your Mac.
 - **Recent captures** in the menu bar; **Preferences** for save location,
   PNG/JPEG, filename template, hotkeys (fully customizable recorders),
   Retina downscaling, sounds, notifications, launch at login.
+- **Updates** — menu → Check for Updates…, or let IonCapture check and install
+  them automatically. It asks first; see [Privacy notes](#privacy-notes).
 
 ## Install (end users)
 
@@ -45,13 +47,48 @@ notarized by Apple yet), then grant Screen Recording access in
 System Settings → Privacy & Security → Screen & System Audio Recording
 and relaunch. Runs on macOS 14+, Apple Silicon and Intel.
 
+Version 0.4.3 and older can't update themselves: install the next version by
+hand once, and updates work from then on.
+
 ## Release (maintainers)
 
+1. In `Resources/Info.plist`, bump `CFBundleShortVersionString` **and**
+   `CFBundleVersion`. The updater compares `CFBundleVersion`, so it must go up.
+2. Write the release notes in a Markdown file; the updater shows them.
+3. Build the DMG and the signed update feed:
+
+   ```sh
+   Scripts/make-dmg.sh                 # → build/IonCapture-<version>.dmg (universal)
+   Scripts/make-appcast.sh notes.md    # → build/appcast.xml
+   ```
+4. Publish both files on a release tagged `v<version>`. Installed copies read
+   the feed from the **latest** release, so a release without `appcast.xml`
+   stops updates for everyone:
+
+   ```sh
+   gh release create v<version> --title "IonCapture <version>" --notes-file notes.md \
+       build/IonCapture-<version>.dmg build/appcast.xml
+   ```
+
+### Update signing key
+
+Updates are signed with an Ed25519 key, and installed copies reject anything
+else. Create it once, after a first `swift build` has fetched Sparkle:
+
 ```sh
-Scripts/make-dmg.sh    # → build/IonCapture-<version>.dmg (universal binary)
+.build/artifacts/sparkle/Sparkle/bin/generate_keys --account ioncapture
 ```
 
-Bump `CFBundleShortVersionString` in `Resources/Info.plist` per release.
+The private key stays in the login Keychain. Add the printed public key to
+`Resources/Info.plist` as `SUPublicEDKey`; `make-dmg.sh` refuses to run without
+it. **Back the private key up**: `generate_keys --account ioncapture -x <file>`
+writes it unencrypted, so export it outside this repository, move it into a
+password manager, and delete the file. If the key is lost, the only way to
+replace it is a notarized build signed with a Developer ID certificate from the
+same Apple team. Without one, everyone has to reinstall by hand.
+
+### Signing and notarization
+
 The script automatically upgrades to warning-free distribution when
 credentials exist:
 - a **Developer ID Application** certificate in the keychain (requires the
@@ -86,7 +123,19 @@ open -W build/IonCapture.app --args --selftest                        # end-to-e
 
 ## Privacy notes
 
-Everything stays on this Mac — the app contains no networking code at all.
+Your captures, and the text recognized in them, never leave this Mac. The only
+network code is the updater ([Sparkle](https://sparkle-project.org)):
+
+- It contacts nothing until you agree to automatic checks (IonCapture asks on
+  its second launch) or choose **Check for Updates…**. Change your mind any
+  time in Preferences → General → Updates.
+- A check downloads a small file from this repository's GitHub releases, at
+  most once a day in the background. As with any download, GitHub sees your IP
+  address, plus the app version and preferred language. No system profile or
+  usage data is sent.
+- Updates must be signed by the developer. Unsigned or altered ones are not
+  installed.
+
 One OS-level caveat: with "Copy to clipboard" enabled (the default), macOS
 Universal Clipboard may sync the copied image to your other Apple devices;
 macOS offers no public opt-out. IonCapture marks clipboard writes with the
@@ -103,7 +152,7 @@ BSD-3-licensed projects — see `THIRD_PARTY_LICENSES.md`.
 
 ## License
 
-[MIT](LICENSE). Ported patterns and the one dependency keep their original
+[MIT](LICENSE). Ported patterns and dependencies keep their original
 notices in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 Contributions welcome — the roadmap of open items lives in
 [docs/ROADMAP.md](docs/ROADMAP.md).

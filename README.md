@@ -128,7 +128,7 @@ network code is the updater ([Sparkle](https://sparkle-project.org)):
 
 - It contacts nothing until you agree to automatic checks (IonCapture asks on
   its second launch) or choose **Check for Updates…**. Change your mind any
-  time in Preferences → General → Updates.
+  time in Preferences → About.
 - A check downloads a small file from this repository's GitHub releases, at
   most once a day in the background. As with any download, GitHub sees your IP
   address, plus the app version and preferred language. No system profile or

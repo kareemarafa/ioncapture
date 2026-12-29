@@ -19,9 +19,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.4.3</string>
+	<string>0.5.0</string>
 	<key>CFBundleVersion</key>
-	<string>7</string>
+	<string>8</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
@@ -36,6 +36,8 @@
 	<true/>
 	<key>SUFeedURL</key>
 	<string>https://github.com/kareemarafa/ioncapture/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>TyG/ldMTkvH6Paue57exIUI94s8YU9W8mG2ulX1Z01c=</string>
 	<key>SURequireFeedBundleIdentifier</key>
 	<true/>
 	<key>SURequireSignedFeed</key>

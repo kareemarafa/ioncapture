@@ -20,6 +20,12 @@ final class AreaSelectionView: NSView {
     private let onSelect: (CGRect, NSScreen) -> Void
     private let onCancel: () -> Void
 
+    // Held for the app's lifetime on purpose. On macOS 27.2, letting this font
+    // deallocate between redraws and requesting it again can make CoreText
+    // throw ("attempt to insert nil object") while measuring the label.
+    private static let dimensionLabelFont = NSFont.monospacedSystemFont(
+        ofSize: 11, weight: .medium)
+
     init(
         screen: NSScreen,
         cursor: NSCursor,
@@ -208,7 +214,7 @@ final class AreaSelectionView: NSView {
         let height = Int(selection.height * screen.backingScaleFactor)
         let label = "\(width) × \(height)" as NSString
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedSystemFont(ofSize: 11, weight: .medium),
+            .font: Self.dimensionLabelFont,
             .foregroundColor: NSColor.white,
         ]
         let size = label.size(withAttributes: attributes)

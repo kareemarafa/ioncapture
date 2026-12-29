@@ -14,6 +14,14 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
         openEditors.values.filter(\.viewModel.isDirty).count
     }
 
+    /// Text being typed only becomes part of the document when editing ends.
+    static func commitPendingText() {
+        for window in openEditors.values.compactMap(\.window)
+        where window.firstResponder is NSText {
+            window.makeFirstResponder(nil)
+        }
+    }
+
     /// Called after an editor window closes, with the file the user ended up
     /// with (the Save As destination when one was chosen). The app re-shows
     /// the Quick Access thumbnail here so the result can be dragged out.

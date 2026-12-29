@@ -138,8 +138,9 @@ final class AppContainer: NSObject {
     /// Asks before an update discards unsaved work. Quitting by hand has never
     /// asked, and still doesn't.
     func confirmsQuit() -> Bool {
-        guard updates.isRelaunching, let warning = unsavedWork().warning
-        else { return true }
+        guard updates.isRelaunching else { return true }
+        EditorWindowController.commitPendingText()
+        guard let warning = unsavedWork().warning else { return true }
         let alert = NSAlert()
         alert.messageText = "Update IonCapture now?"
         alert.informativeText = warning
